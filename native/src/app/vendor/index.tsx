@@ -1,9 +1,9 @@
 import { router, Stack } from 'expo-router';
-import { ChevronRight, ClipboardList, Package, Store, Wallet } from 'lucide-react-native';
+import { ChevronRight, ClipboardList, MapPin, Package, Store, Wallet } from 'lucide-react-native';
 import { View } from 'react-native';
 import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
 import { ApprovalBanner, Stat } from '@/components/Stat';
-import { Card, ListItem, Row, Screen } from '@/components/ui';
+import { Card, ListItem, Row, Screen, Txt } from '@/components/ui';
 import { useRoleApproval } from '@/lib/business';
 import { useGet } from '@/lib/query';
 import { useColors } from '@/lib/side';
@@ -16,6 +16,8 @@ export default function VendorHome() {
   const approval = useRoleApproval('vendor');
   const stats = useGet<{ total: { orders: number; revenue: number; completed: number; cancelled: number } }>(['vendor-analytics'], '/api/vendor/analytics');
   const orders = useGet<{ orders: Order[] }>(['vendor-orders', 'vendor'], '/api/orders?as=vendor', { refetchInterval: 30000 });
+  const profile = useGet<{ vendor: { latitude?: number | null } | null }>(['vendor-profile'], '/api/vendor/profile');
+  const noPin = !!profile.data?.vendor && profile.data.vendor.latitude == null;
   const products = useGet<{ products: { stock?: number; paused?: boolean; lowStockAt?: number }[] }>(['vendor-products'], '/api/vendor/products');
   const waiting = orders.data?.orders.filter((o) => o.status === 'Pending').length ?? 0;
   const preparing = orders.data?.orders.filter((o) => o.status === 'Processing').length ?? 0;
@@ -26,6 +28,17 @@ export default function VendorHome() {
       <Stack.Screen options={{ title: 'My store', headerRight: () => <TourButton kind="vendor" /> }} />
       <QuickTour kind="vendor" visible={tour.open} onClose={tour.close} />
       <ApprovalBanner side="shop" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
+      {noPin ? (
+        <Card side="shop" onPress={() => router.push('/vendor/profile')} style={{ marginTop: 12, borderColor: c.primary }}>
+          <Row gap={10} style={{ alignItems: 'flex-start' }}>
+            <MapPin color={c.primary} size={20} />
+            <Txt side="shop" style={{ flex: 1 }}>
+              <Txt side="shop" weight="700">Drop your shop pin. </Txt>
+              Buyers near you see you first. Tap to add it in Store details.
+            </Txt>
+          </Row>
+        </Card>
+      ) : null}
       <Row style={{ flexWrap: 'wrap', marginTop: 12 }} gap={10}>
         <Stat side="shop" label="New orders" value={waiting} tone={waiting ? 'warn' : undefined} />
         <Stat side="shop" label="Preparing" value={preparing} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ShopPinPicker, type Pin } from '@/components/vendor/ShopPinPicker';
 import { Loader2, MapPin, Pencil, Plus, Trash2, Phone, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,8 +26,8 @@ const BRANCH_RULES = { name: rules.businessName, streetAddress: rules.streetAddr
 
 const STATUSES = ['Open', 'Closed', 'Opening Soon', 'Temporarily Unavailable'] as const;
 const NO_MARKET = 'none';
-type Form = { name: string; streetAddress: string; city: string; country: string; locationTag: string; marketId: string; phone: string; operatingHours: string; status: string; imageUrl: string };
-const EMPTY: Form = { name: '', streetAddress: '', city: '', country: 'Nigeria', locationTag: '', marketId: NO_MARKET, phone: '', operatingHours: '', status: 'Open', imageUrl: '' };
+type Form = { name: string; streetAddress: string; city: string; country: string; locationTag: string; marketId: string; phone: string; operatingHours: string; status: string; imageUrl: string; pin: Pin | null };
+const EMPTY: Form = { name: '', streetAddress: '', city: '', country: 'Nigeria', locationTag: '', marketId: NO_MARKET, phone: '', operatingHours: '', status: 'Open', imageUrl: '', pin: null };
 
 export function BranchesManager({ vendorName, mainAddress }: { vendorName?: string; mainAddress?: string }) {
   const { toast } = useToast();
@@ -38,6 +39,7 @@ export function BranchesManager({ vendorName, mainAddress }: { vendorName?: stri
   const [form, setForm] = useState<Form>(EMPTY);
   const checks = useFieldChecks<Checked>(BRANCH_RULES);
   const [saving, setSaving] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/vendor/branches');
@@ -51,10 +53,12 @@ export function BranchesManager({ vendorName, mainAddress }: { vendorName?: stri
 
   const open = (b: VendorBranch | 'new') => {
     setEditing(b);
+    setPinError(null);
     checks.reset();
     setForm(b === 'new' ? EMPTY : {
       name: b.name, streetAddress: b.streetAddress, city: b.city, country: b.country, locationTag: b.locationTag ?? '',
       marketId: b.marketId ?? NO_MARKET, phone: b.phone ?? '', operatingHours: b.operatingHours ?? '', status: b.status ?? 'Open', imageUrl: b.imageUrl ?? '',
+      pin: b.latitude != null && b.longitude != null ? { lat: b.latitude, lng: b.longitude } : null,
     });
   };
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -67,9 +71,14 @@ export function BranchesManager({ vendorName, mainAddress }: { vendorName?: stri
 
   const save = async () => {
     if (!checks.validateAll(form)) return;
+    if (!form.pin) {
+      setPinError('Drop this branch’s pin on the map so buyers near it see it first.');
+      return;
+    }
     setSaving(true);
     try {
-      const body = { ...form, marketId: form.marketId === NO_MARKET ? '' : form.marketId };
+      const { pin, ...rest } = form;
+      const body = { ...rest, marketId: form.marketId === NO_MARKET ? '' : form.marketId, latitude: pin?.lat, longitude: pin?.lng };
       const res = await fetch(editing === 'new' ? '/api/vendor/branches' : `/api/vendor/branches/${(editing as VendorBranch).id}`, {
         method: editing === 'new' ? 'POST' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -168,6 +177,12 @@ export function BranchesManager({ vendorName, mainAddress }: { vendorName?: stri
                 </SelectContent>
               </Select>
             </div>
+            <ShopPinPicker
+              value={form.pin}
+              onChange={(p) => { setForm((f) => ({ ...f, pin: p })); setPinError(null); }}
+              address={[form.streetAddress, form.city].filter(Boolean).join(', ')}
+              error={pinError ?? undefined}
+            />
             <div><Label htmlFor="b-phone">Branch phone</Label><Input id="b-phone" value={form.phone} onChange={set('phone')} {...leave('phone')} inputMode="tel" placeholder="08012345678" />{err('phone')}</div>
             <div><Label>Opening hours</Label><OperatingHoursInput value={form.operatingHours} onChange={(v) => setForm((f) => ({ ...f, operatingHours: v }))} /></div>
             <div>

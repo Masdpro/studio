@@ -178,7 +178,7 @@ export async function POST(request: Request) {
         throw new Error('That pickup branch is not available.');
       }
       const itemsTotal = vendorItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-      // Priced by distance from this shop (or the chosen branch) to the customer's door, capped at ₦1,000.
+      // Priced by distance from this shop's pin (or the chosen branch's) to the customer's door; ₦1,000 when either can't be placed.
       const deliveryFee = deliveryPreference === 'delivery'
         ? (await quoteDelivery(deliveryAddress, [{ vendorId, branchId: branch?.id }])).quotes[0].fee
         : 0;

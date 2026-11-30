@@ -98,7 +98,7 @@ export function LocationCombobox({
             <>
               <p className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">{search.loading && !search.results.length ? 'Searching addresses…' : 'Addresses'}</p>
               {search.results.map((r) => (
-                <button key={r.address} type="button" className={row} onClick={() => pickAddress({ address: r.address, latitude: r.latitude, longitude: r.longitude })}>
+                <button key={r.address} type="button" className={row} onClick={async () => { const x = await search.resolve(r); pickAddress({ address: x.address, latitude: x.latitude, longitude: x.longitude }); }}>
                   <MapPin className="h-4 w-4 shrink-0 text-primary" /><span className="min-w-0">{r.address}</span>
                 </button>
               ))}

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CreditCard, MapPin, ShieldCheck, Store, Truck, Wallet as WalletIcon } from 'lucide-react-native';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Button, Card, Chip, Img, Row, Screen, Segmented, Txt } from '@/components/ui';
@@ -14,8 +14,8 @@ import { font, naira } from '@/lib/theme';
 
 /** Delivery is priced by distance from each shop to the address, between these (same as the server). */
 const FEE_MIN = 1000;
-/** For now delivery is a flat ₦1,000 per shop (same switch as the server's DISTANCE_PRICING). */
-const DISTANCE_PRICING = false;
+/** Priced by distance from each shop's map pin (same switch as the server's DISTANCE_PRICING); ₦1,000 when a shop has no pin. */
+const DISTANCE_PRICING = true;
 const FLAT_FEE = 1000;
 const FEE_MAX = 2500;
 
@@ -34,13 +34,15 @@ export default function Checkout() {
   }, []);
   // As the customer types, look up specific addresses (house number, street, area).
   const [typed, setTyped] = useState(false);
-  const [found, setFound] = useState<{ address: string }[]>([]);
+  const [found, setFound] = useState<{ address: string; placeId?: string }[]>([]);
+  // One search session per address picked (Google bills the typing and the pick together).
+  const session = useRef(String(Math.random()).slice(2) + Date.now());
   useEffect(() => {
     const q = address.trim();
     if (!typed || q.length < 3) { setFound([]); return; }
     let off = false;
     const t = setTimeout(() => {
-      api<{ suggestions: { address: string }[] }>(`/api/geocode/search?q=${encodeURIComponent(q)}`)
+      api<{ suggestions: { address: string; placeId?: string }[] }>(`/api/geocode/search?q=${encodeURIComponent(q)}&session=${session.current}`)
         .then((d) => { if (!off) setFound(d.suggestions ?? []); })
         .catch(() => {});
     }, 350);
@@ -156,7 +158,7 @@ export default function Checkout() {
             <Txt side="shop" size={13} muted>{mode !== 'delivery' ? 'Free' : !DISTANCE_PRICING ? naira(fee) : !quoteKey ? `${naira(FEE_MIN)}–${naira(FEE_MAX)}` : feeReady ? naira(fee) : 'Working out…'}</Txt>
           </Row>
           {mode === 'delivery' && feeReady && quote && !quote.located ? (
-            <Txt side="shop" size={11} muted style={{ marginBottom: 4 }}>We couldn’t find that address on the map, so delivery is the {naira(FEE_MAX)} maximum. Add the area or a landmark for an exact price.</Txt>
+            <Txt side="shop" size={11} muted style={{ marginBottom: 4 }}>We couldn’t place that address on the map, so delivery is the standard {naira(FLAT_FEE)} per shop. Add the area or a landmark for a distance-based price.</Txt>
           ) : null}
           <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
             <Txt side="shop" size={17} weight="800">Total</Txt>
@@ -208,7 +210,13 @@ export default function Checkout() {
           {typed && found.length ? (
             <Card side="shop" style={{ marginTop: 8, paddingVertical: 4 }}>
               {found.map((f) => (
-                <Pressable key={f.address} accessibilityRole="button" onPress={() => { setAddress(f.address); setTyped(false); setFound([]); }} style={{ flexDirection: 'row', gap: 8, paddingVertical: 10, alignItems: 'flex-start' }}>
+                <Pressable key={f.address} accessibilityRole="button" onPress={() => {
+                  setAddress(f.address); setTyped(false); setFound([]);
+                  const token = session.current;
+                  session.current = String(Math.random()).slice(2) + Date.now();
+                  // Google suggestions: swap in the full address (with area and city), which prices delivery exactly.
+                  if (f.placeId) api<{ address: string }>(`/api/geocode/place?id=${encodeURIComponent(f.placeId)}&session=${token}`).then((d) => setAddress((cur) => (cur === f.address && d.address ? d.address : cur))).catch(() => {});
+                }} style={{ flexDirection: 'row', gap: 8, paddingVertical: 10, alignItems: 'flex-start' }}>
                   <MapPin size={15} color={c.primary} style={{ marginTop: 2 }} />
                   <Txt side="shop" size={14} style={{ flex: 1 }}>{f.address}</Txt>
                 </Pressable>

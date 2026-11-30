@@ -4,10 +4,10 @@
  * Shared by the server (what is charged) and the cart (what is shown), so they always agree.
  */
 /**
- * For now every delivery is a flat ₦1,000 per shop (distance pricing confused shoppers).
- * Set to true to switch the distance-based pricing below back on.
+ * Distance pricing is on for shops that have dropped a map pin. A shop without a pin (or an address
+ * that can't be placed on the map) is charged the standard ₦1,000, never the cap.
  */
-export const DISTANCE_PRICING = false;
+export const DISTANCE_PRICING = true;
 export const FLAT_DELIVERY_FEE = 1000;
 
 export const DELIVERY_FEE_MIN = 1000;

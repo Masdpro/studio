@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parsePin } from '@/lib/shop-pin';
 import bcrypt from 'bcryptjs';
 import { db } from '@/db';
 import { users } from '@/db/schema';
@@ -112,6 +113,8 @@ export async function POST(request: Request) {
     if (role === 'vendor' && profile) {
       const v = pick(profile, VENDOR_FIELDS) as Record<string, unknown>;
       if (typeof v.imageUrl !== 'string' || !/^\/api\/uploads\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(v.imageUrl)) delete v.imageUrl;
+      const pin = parsePin(profile.latitude, profile.longitude);
+      if ('pin' in pin && pin.pin) Object.assign(v, pin.pin);
       await upsertVendor(existing.id, v as any);
     }
     if (role === 'delivery_agent' && profile) await upsertDeliveryAgent(existing.id, pick(profile, AGENT_FIELDS) as any);
@@ -154,6 +157,8 @@ export async function POST(request: Request) {
   if (role === 'vendor' && profile) {
     const v = pick(profile, VENDOR_FIELDS) as Record<string, unknown>;
     if (typeof v.imageUrl !== 'string' || !/^\/api\/uploads\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(v.imageUrl)) delete v.imageUrl;
+    const pin = parsePin(profile.latitude, profile.longitude);
+    if ('pin' in pin && pin.pin) Object.assign(v, pin.pin);
     await upsertVendor(id, v as any);
   }
   if (role === 'delivery_agent' && profile) await upsertDeliveryAgent(id, pick(profile, AGENT_FIELDS) as any);

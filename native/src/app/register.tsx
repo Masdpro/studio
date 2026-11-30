@@ -1,3 +1,4 @@
+import { ShopPinField, type Pin } from '@/components/ShopPinField';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -45,6 +46,7 @@ export default function Register() {
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [needsCaptcha, setNeedsCaptcha] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState<Pin | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ email: string; password: string; devCode?: string } | null>(null);
   const [code, setCode] = useState('');
@@ -70,17 +72,21 @@ export default function Register() {
       setError('Some entries need fixing. Check the messages above.');
       return;
     }
+    if (kind === 'vendor' && !pin) {
+      setError('Drop your shop pin on the map so buyers near you see you first.');
+      return;
+    }
     setBusy(true);
     try {
       const email = (f.email ?? '').trim().toLowerCase();
       if (user && business) {
         // Already signed in: add the business to this account.
         const path = kind === 'vendor' ? '/api/vendor/profile' : kind === 'provider' ? '/api/provider/profile' : '/api/delivery-agent/profile';
-        await api(path, { method: 'POST', body: profileFor(kind, f, user.email) });
+        await api(path, { method: 'POST', body: profileFor(kind, f, user.email, pin) });
         router.replace('/verification');
         return;
       }
-      const profile = business ? profileFor(kind, f, email) : undefined;
+      const profile = business ? profileFor(kind, f, email, pin) : undefined;
       const res = await api<{ devCode?: string; emailVerified?: boolean }>('/api/auth/register', {
         body: { email, password: f.password, role: kind, displayName: kind === 'delivery_agent' ? f.name : business ? f.businessName : f.name, phone: f.phone, profile, turnstileToken: captcha },
       });
@@ -155,6 +161,7 @@ export default function Register() {
       {business ? <Field label={kind === 'delivery_agent' ? 'Home address' : 'Business address'} {...field('streetAddress')} /> : null}
       {kind === 'provider' ? <Field label="Area" {...field('area')} placeholder="e.g. Lekki Phase 1" /> : null}
       {business ? <Field label="City" {...field('city')} /> : null}
+      {kind === 'vendor' ? <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} /> : null}
       {kind === 'delivery_agent' ? <Field label="Vehicle" {...field('vehicleDetails')} placeholder="e.g. Motorcycle, plate ABC123XY" /> : null}
       {!user ? <Field label="Password" {...field('password')} secureTextEntry hint="At least 8 characters" autoComplete="new-password" /> : null}
       {!user ? <Captcha onToken={setCaptcha} onNeeded={setNeedsCaptcha} /> : null}
@@ -165,8 +172,8 @@ export default function Register() {
   );
 }
 
-function profileFor(kind: Kind, f: Record<string, string>, email: string) {
-  if (kind === 'vendor') return { contactEmail: email, businessName: f.businessName, phone: f.phone, streetAddress: f.streetAddress, city: f.city, country: f.country ?? 'Nigeria' };
+function profileFor(kind: Kind, f: Record<string, string>, email: string, pin: Pin | null) {
+  if (kind === 'vendor') return { contactEmail: email, businessName: f.businessName, phone: f.phone, streetAddress: f.streetAddress, city: f.city, country: f.country ?? 'Nigeria', latitude: pin?.lat, longitude: pin?.lng };
   if (kind === 'provider') return { contactEmail: email, businessName: f.businessName, category: f.category ?? 'other', phone: f.phone, streetAddress: f.streetAddress, area: f.area, city: f.city };
   return { email, name: f.name, phone: f.phone, streetAddress: f.streetAddress, city: f.city, country: f.country ?? 'Nigeria', vehicleDetails: f.vehicleDetails };
 }

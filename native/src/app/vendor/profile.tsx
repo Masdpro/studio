@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { ImagePlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView } from 'react-native';
+import { ShopPinField, type Pin } from '@/components/ShopPinField';
 import { Button, Chip, Field, Img, Loading, Screen, Txt } from '@/components/ui';
 import { api, uploadImage } from '@/lib/api';
 import { pickPhoto } from '@/lib/pick';
@@ -30,11 +31,13 @@ export default function VendorProfile() {
   const qc = useQueryClient();
   const q = useGet<{ vendor: (Vendor & { contactEmail?: string }) | null }>(['vendor-profile'], '/api/vendor/profile');
   const [f, setF] = useState<Record<string, string>>({});
+  const [pin, setPin] = useState<Pin | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     const v = q.data?.vendor;
+    if (v) setPin(v.latitude != null && v.longitude != null ? { lat: v.latitude, lng: v.longitude } : null);
     if (v) setF({ businessName: v.businessName ?? '', phone: v.phone ?? '', streetAddress: v.streetAddress ?? '', city: v.city ?? '', operatingHours: v.operatingHours ?? '', status: v.status ?? 'Open', imageUrl: v.imageUrl ?? '', slug: v.slug ?? '' });
   }, [q.data]);
   const set = (k: string) => (v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -66,10 +69,11 @@ export default function VendorProfile() {
     setErr(null);
     setMsg(null);
     if (!checks.validateAll(f)) return setErr('Some entries need fixing. Check the messages above.');
+    if (!pin) return setErr('Drop your shop pin on the map so buyers near you see you first.');
     setBusy('save');
     try {
       const { slug, ...rest } = f;
-      await api('/api/vendor/profile', { body: { ...rest, ...(slug ? { slug } : {}) } });
+      await api('/api/vendor/profile', { body: { ...rest, ...(slug ? { slug } : {}), latitude: pin.lat, longitude: pin.lng } });
       setMsg('Saved.');
       qc.invalidateQueries({ queryKey: ['catalog'] });
       q.refetch();
@@ -96,6 +100,7 @@ export default function VendorProfile() {
       <Field side="shop" label="Phone" {...field('phone')} keyboardType="phone-pad" placeholder="08012345678" />
       <Field side="shop" label="Address" {...field('streetAddress')} />
       <Field side="shop" label="City" {...field('city')} />
+      <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} />
       <Field side="shop" label="Opening hours" {...field('operatingHours')} placeholder="e.g. 9am to 7pm, Mon to Sat" />
       <Field side="shop" label="Store link name" {...field('slug')} autoCapitalize="none" hint={f.slug ? `cbuyapp.com/s/${f.slug}` : 'Your own short link to share'} />
       {msg ? <Txt side="shop" color={c.success}>{msg}</Txt> : null}

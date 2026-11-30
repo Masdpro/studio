@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { buildSuggestions, type PhotonFeature, type NominatimPlace } from '@/lib/address-search';
+import { googleAutocomplete } from '@/lib/google-maps';
 
 const UA = { 'User-Agent': 'Closebuy-Demo-App (contact: no-reply@closebuy.ng)' };
 
@@ -23,7 +24,13 @@ export async function GET(request: Request) {
   if (q.length < 3) return NextResponse.json({ suggestions: [] });
   const lat = Number(searchParams.get('lat'));
   const lon = Number(searchParams.get('lon'));
-  const bias = Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? `&lat=${lat}&lon=${lon}` : '&lat=6.5244&lon=3.3792';
+  const near = Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? { lat, lng: lon } : null;
+  const bias = near ? `&lat=${lat}&lon=${lon}` : '&lat=6.5244&lon=3.3792';
+
+  // Google (when configured) knows far more Nigerian streets, estates and house numbers.
+  const session = (searchParams.get('session') ?? '').replace(/[^\w-]/g, '').slice(0, 64) || undefined;
+  const google = await googleAutocomplete(q, near, session);
+  if (google?.length) return NextResponse.json({ suggestions: google, source: 'google' });
 
   const photon = await getJson<{ features?: PhotonFeature[] }>(
     `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}&bbox=2.6,4.2,14.7,13.9`,

@@ -1,5 +1,6 @@
-import { DELIVERY_FEE_MAX, DISTANCE_PRICING, FLAT_DELIVERY_FEE, deliveryFeeForKm, roadKm, type LatLng } from '@/lib/delivery-fee';
+import { DISTANCE_PRICING, FLAT_DELIVERY_FEE, deliveryFeeForKm, roadKm, type LatLng } from '@/lib/delivery-fee';
 import { geocodeAddress } from '@/lib/services/geocode';
+import { googleRoute } from '@/lib/google-maps';
 import { getVendorById } from '@/lib/services/vendors';
 import { getBranchById } from '@/lib/services/branches';
 
@@ -23,17 +24,29 @@ export async function shopPosition(vendorId: string, branchId?: string): Promise
 }
 
 /**
- * Delivery fee for each shop in an order, by how far the customer's address is from that shop.
- * If either end can't be placed on the map, the fee is the ₦2,500 cap.
+ * The shop's own map pin (the chosen branch's, else the main shop's), or null if it hasn't dropped one.
+ * Pricing uses only pins a shop saved, never a guess from its street address.
+ */
+export async function shopPin(vendorId: string, branchId?: string): Promise<LatLng | null> {
+  const branch = branchId && branchId !== 'main' ? await getBranchById(branchId) : undefined;
+  if (branch) return branch.latitude != null && branch.longitude != null ? { lat: branch.latitude, lng: branch.longitude } : null;
+  const vendor = await getVendorById(vendorId);
+  return vendor?.latitude != null && vendor.longitude != null ? { lat: vendor.latitude, lng: vendor.longitude } : null;
+}
+
+/**
+ * Delivery fee for each shop in an order, by how far the customer's address is from that shop's pin.
+ * If the shop has no pin, or the address can't be placed on the map, the fee is the standard ₦1,000.
  */
 export async function quoteDelivery(address: string, shops: { vendorId: string; branchId?: string }[]): Promise<{ located: boolean; quotes: ShopQuote[] }> {
   if (!DISTANCE_PRICING) return { located: true, quotes: shops.map(({ vendorId }) => ({ vendorId, fee: FLAT_DELIVERY_FEE, km: null })) };
   const door = await geocodeAddress(address);
   const quotes = await Promise.all(
     shops.map(async ({ vendorId, branchId }) => {
-      const from = door ? await shopPosition(vendorId, branchId) : null;
-      if (!door || !from) return { vendorId, fee: DELIVERY_FEE_MAX, km: null };
-      const km = roadKm(from, door);
+      const from = door ? await shopPin(vendorId, branchId) : null;
+      if (!door || !from) return { vendorId, fee: FLAT_DELIVERY_FEE, km: null };
+      // The real riding distance from Google when configured; otherwise the straight line × 1.4.
+      const km = (await googleRoute(from, door))?.km ?? roadKm(from, door);
       return { vendorId, fee: deliveryFeeForKm(km), km: Math.round(km * 10) / 10 };
     }),
   );

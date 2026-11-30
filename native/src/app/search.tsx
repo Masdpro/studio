@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { ProductCard, ProviderCard, useGridWidth } from '@/components/cards';
 import { Card, Empty, Field, Row, Screen, Txt } from '@/components/ui';
 import { useCatalog } from '@/lib/query';
+import { useShopDistances } from '@/lib/distance';
 import { categoryLabel } from '@/lib/service-categories';
 import { useSide } from '@/lib/side';
 
@@ -36,6 +37,7 @@ export default function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, q, side]);
   const vendorById = new Map((data?.vendors ?? []).map((v) => [v.id, v]));
+  const distances = useShopDistances();
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: 'Search' }} />
@@ -53,7 +55,7 @@ export default function Search() {
       ) : null}
       {res?.products.length ? (
         <Row gap={12} style={{ flexWrap: 'wrap', rowGap: 16, alignItems: 'flex-start' }}>
-          {res.products.map((p) => <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} />)}
+          {res.products.map((p) => <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={distances.get(p.vendorId)} />)}
         </Row>
       ) : null}
       {res?.providers.map((p) => <ProviderCard key={p.id} p={p} />)}

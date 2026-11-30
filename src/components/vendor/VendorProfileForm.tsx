@@ -26,6 +26,7 @@ import { Loader2 } from 'lucide-react';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { CityInput, CountrySelect, OperatingHoursInput } from '@/components/forms/PlaceFields';
 import { DEFAULT_COUNTRY } from '@/lib/places';
+import { ShopPinPicker } from '@/components/vendor/ShopPinPicker';
 import { InfoTip } from '@/components/ui/info-tip';
 
 const vendorStatusOptions = ['Open', 'Closed', 'Opening Soon', 'Temporarily Unavailable'] as const;
@@ -42,6 +43,8 @@ const vendorProfileSchema = z.object({
   externalStoreUrl: zRule(rules.optionalUrl).optional(),
   operatingHours: z.string().min(5, { message: "Choose the days and times you are open." }).optional(),
   status: z.enum(vendorStatusOptions).optional(),
+  // Where the shop is on the map: required, so buyers near you see you first and delivery is priced fairly.
+  pin: z.object({ lat: z.number(), lng: z.number() }).nullable().superRefine((p, ctx) => { if (!p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Drop your shop pin on the map so buyers near you see you first.' }); }),
 });
 
 type VendorProfileFormValues = z.infer<typeof vendorProfileSchema>;
@@ -64,6 +67,7 @@ function vendorToFormValues(vendor?: Vendor): VendorProfileFormValues {
     externalStoreUrl: vendor?.externalStoreUrl || '',
     operatingHours: vendor?.operatingHours || '',
     status: vendor?.status || 'Open',
+    pin: vendor?.latitude != null && vendor.longitude != null ? { lat: vendor.latitude, lng: vendor.longitude } : null,
   };
 }
 
@@ -85,7 +89,8 @@ export function VendorProfileForm({ vendor, onSaved }: VendorProfileFormProps) {
   async function onSubmit(data: VendorProfileFormValues) {
     setIsSaving(true);
     try {
-      const { bio, ...vendorFields } = data;
+      const { bio, pin, ...rest } = data;
+      const vendorFields = { ...rest, latitude: pin?.lat ?? null, longitude: pin?.lng ?? null };
       const res = await fetch('/api/vendor/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -202,6 +207,22 @@ export function VendorProfileForm({ vendor, onSaved }: VendorProfileFormProps) {
                 <CountrySelect value={field.value ?? ''} onValueChange={field.onChange} />
               </FormControl>
               <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="pin"
+          render={({ field, fieldState }) => (
+            <FormItem>
+              <FormControl>
+                <ShopPinPicker
+                  value={field.value ?? null}
+                  onChange={(p) => { field.onChange(p); form.clearErrors('pin'); }}
+                  address={[form.watch('streetAddress'), form.watch('city')].filter(Boolean).join(', ')}
+                  error={fieldState.error?.message}
+                />
+              </FormControl>
             </FormItem>
           )}
         />

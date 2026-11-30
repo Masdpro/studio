@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useState, useEffect, useCallback } from 'react';
 import { BranchesManager } from '@/components/vendor/BranchesManager';
 import { VendorProfileForm } from '@/components/vendor/VendorProfileForm';
+import { ShopPinReminder } from '@/components/vendor/ShopPinReminder';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -28,6 +29,7 @@ export default function VendorDashboardPage() {
   const { mayTrade, loaded: tradingLoaded } = useTradingStatus('vendor');
   const scrolling = useScrolling();
   const [vendor, setVendor] = useState<Vendor | null>(null);
+  const [tab, setTab] = useState('profile');
   const [displayedVendorOrders, setDisplayedVendorOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -136,6 +138,9 @@ export default function VendorDashboardPage() {
         <p className="text-sm text-muted-foreground">Your shop dashboard</p>
       </div>
       <RestockAlert />
+      {vendor && (vendor.latitude == null || vendor.longitude == null) && (
+        <ShopPinReminder onOpen={() => { setTab('profile'); setTimeout(() => document.getElementById('shop-pin')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }} />
+      )}
       {!vendor && (
         <Card className="border-dashed">
           <CardContent className="pt-6">
@@ -146,9 +151,10 @@ export default function VendorDashboardPage() {
         </Card>
       )}
       <Tabs
-        defaultValue="profile"
+        value={tab}
         className="w-full"
-        onValueChange={() => {
+        onValueChange={(v) => {
+          setTab(v);
           // On phones the tabs sit at the bottom of the screen: jump back to the top of the new section.
           if (window.matchMedia('(max-width: 639px)').matches) document.getElementById('vendor-dashboard-top')?.scrollIntoView({ block: 'start' });
         }}

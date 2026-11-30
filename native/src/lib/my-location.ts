@@ -19,8 +19,19 @@ export async function getSavedAddress(): Promise<SavedAddress | null> {
   }
 }
 
+const savedListeners = new Set<() => void>();
+/** Runs `fn` whenever the delivery address changes; returns a function that stops it. */
+export function onAddressSaved(fn: () => void): () => void {
+  savedListeners.add(fn);
+  return () => {
+    savedListeners.delete(fn);
+  };
+}
+
 export function saveAddress(a: SavedAddress) {
-  return AsyncStorage.setItem(ADDRESS_KEY, JSON.stringify(a)).catch(() => {});
+  return AsyncStorage.setItem(ADDRESS_KEY, JSON.stringify(a))
+    .then(() => savedListeners.forEach((fn) => fn()))
+    .catch(() => {});
 }
 
 let locatedThisLaunch = false;

@@ -380,7 +380,12 @@ export function ShoppingCartView() {
                         <li key={r.address} role="option" aria-selected={false}>
                           <button
                             type="button"
-                            onMouseDown={(e) => { e.preventDefault(); setDeliveryAddress(r.address); checks.changed('deliveryAddress', r.address); setAddrTyped(false); setAddrOpen(false); }}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setDeliveryAddress(r.address); checks.changed('deliveryAddress', r.address); setAddrTyped(false); setAddrOpen(false);
+                              // Google suggestions: swap in the full address (with area and city), which prices delivery exactly.
+                              void addressSearch.resolve(r).then((x) => { if (x.address !== r.address) setDeliveryAddress((cur) => (cur === r.address ? x.address : cur)); });
+                            }}
                             className="flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
                           >
                             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
@@ -424,7 +429,7 @@ export function ShoppingCartView() {
             </div>
           )}
           {isDeliverySelected && feeReady && quote && !quote.located && !quoting && (
-            <p className="text-[11px] text-muted-foreground">We couldn&apos;t find that address on the map, so delivery is the ₦{DELIVERY_FEE_MAX.toLocaleString()} maximum. Add the area or a landmark for an exact price.</p>
+            <p className="text-[11px] text-muted-foreground">We couldn&apos;t place that address on the map, so delivery is the standard ₦{FLAT_DELIVERY_FEE.toLocaleString()} per shop. Add the area or a landmark for a distance-based price.</p>
           )}
           <Separator />
           <div className="flex justify-between font-bold text-base mt-0.5">

@@ -1,8 +1,9 @@
+import { parsePin } from '@/lib/shop-pin';
+import { geocodeAddress } from '@/lib/services/geocode';
 import type { VendorBranch } from '@/lib/types';
 
 const STATUSES = ['Open', 'Closed', 'Opening Soon', 'Temporarily Unavailable'] as const;
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
 /** Validates a branch payload. Returns the cleaned fields or an error message. */
 export function parseBranchInput(body: any, partial = false): { data: Partial<Omit<VendorBranch, 'id' | 'vendorId'>> } | { error: string } {
@@ -27,26 +28,17 @@ export function parseBranchInput(body: any, partial = false): { data: Partial<Om
     if (u && !/^\/api\/uploads\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(u)) return { error: 'Invalid image.' };
     data.imageUrl = u;
   }
-  const lat = num(body.latitude), lon = num(body.longitude);
-  if (lat !== undefined || lon !== undefined) {
-    if (lat === undefined || lon === undefined || Math.abs(lat) > 90 || Math.abs(lon) > 180) return { error: 'Invalid coordinates.' };
-    data.latitude = lat;
-    data.longitude = lon;
+  const pin = parsePin(body.latitude, body.longitude);
+  if ('error' in pin) return { error: pin.error };
+  if (pin.pin) {
+    data.latitude = pin.pin.latitude ?? undefined;
+    data.longitude = pin.pin.longitude ?? undefined;
   }
   return { data };
 }
 
-/** Best-effort address → coordinates (OpenStreetMap Nominatim); never throws. */
+/** Best-effort address → coordinates (Google when configured, else OpenStreetMap); never throws. */
 export async function geocode(address: string): Promise<{ latitude: number; longitude: number } | null> {
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ng&q=${encodeURIComponent(address)}`, {
-      headers: { 'User-Agent': 'Closebuy-Demo-App (contact: no-reply@closebuy.ng)' },
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return null;
-    const m = (await res.json())[0];
-    return m ? { latitude: parseFloat(m.lat), longitude: parseFloat(m.lon) } : null;
-  } catch {
-    return null;
-  }
+  const pos = await geocodeAddress(address).catch(() => null);
+  return pos ? { latitude: pos.lat, longitude: pos.lng } : null;
 }

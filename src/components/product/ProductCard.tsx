@@ -15,6 +15,7 @@ import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import { ProductOptionsPicker, hasOptions, selectionComplete, stockForSelection, type ProductSelection } from '@/components/product/ProductOptionsPicker';
 import { setBranchChoice } from '@/lib/branch-choice';
+import { FAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/shop-distance';
 
 interface ProductCardProps {
   product: Product;
@@ -28,6 +29,8 @@ interface ProductCardProps {
   onViewVendorProfile?: (vendorId: string) => void;
   /** Set on a vendor's store page when the customer has picked a branch to collect from. */
   orderBranch?: { branchId: string; name: string; unavailable?: boolean };
+  /** How far the shop is from the shopper, when both are on the map. */
+  distanceKm?: number;
 }
 
 export function ProductCard({
@@ -39,7 +42,8 @@ export function ProductCard({
   vendorCountry,
   vendorMarketId,
   onViewVendorProfile,
-  orderBranch
+  orderBranch,
+  distanceKm,
 }: ProductCardProps) {
   const { toast } = useToast();
   const { addItem, items } = useCart();
@@ -147,7 +151,15 @@ export function ProductCard({
               <span className="truncate">{vendorName}</span>
             </Link>
           )}
-          {vendorLocation && (
+          {distanceKm != null ? (
+            <div className="mt-0.5 text-[11px] text-white/90 drop-shadow sm:text-xs" title={fullAddress}>
+              <p className="flex items-center gap-1.5">
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{formatDistance(distanceKm)} away</span>
+              </p>
+              {distanceKm <= FAR_KM && <p className="truncate pl-[18px]">₦{deliveryFeeFrom(distanceKm).toLocaleString()} delivery</p>}
+            </div>
+          ) : vendorLocation && (
             <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/90 drop-shadow sm:text-xs" title={fullAddress}>
               <MapPin className="h-3 w-3 shrink-0" />
               <span className="truncate">{vendorLocation}</span>

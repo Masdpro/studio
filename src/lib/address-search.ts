@@ -1,6 +1,7 @@
 /** Turning map-search results into clean, specific Nigerian addresses for type-ahead. */
 
-export type AddressSuggestion = { address: string; latitude: number; longitude: number };
+/** A suggested address. Google suggestions carry a `placeId` instead of coordinates: look the spot up when one is picked. */
+export type AddressSuggestion = { address: string; latitude?: number; longitude?: number; placeId?: string };
 
 export type PhotonFeature = {
   geometry?: { coordinates?: [number, number] };

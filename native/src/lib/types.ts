@@ -37,6 +37,8 @@ export type Branch = {
   operatingHours?: string;
   status?: Vendor['status'];
   imageUrl?: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 export type Product = {

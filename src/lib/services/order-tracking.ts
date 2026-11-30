@@ -7,6 +7,7 @@ import { getDisplayName } from '@/lib/roles';
 import { distanceKm, type LatLng } from '@/lib/delivery-fee';
 import { geocodeAddress } from '@/lib/services/geocode';
 import { shopPosition } from '@/lib/services/delivery-quote';
+import { googleRoute } from '@/lib/google-maps';
 
 export type { LatLng };
 export { distanceKm };
@@ -58,6 +59,15 @@ export function rideMinutes(from: LatLng, to: LatLng): number {
 
 const at = (lat?: number | null, lng?: number | null): LatLng | null => (lat != null && lng != null ? { lat, lng } : null);
 
+/** Rounded to ~100 m, so a moving rider doesn't ask Google for a new route on every few metres. */
+const coarse = (p: LatLng): LatLng => ({ lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000 });
+
+/** Riding time: Google's real route time when configured (plus a couple of minutes to park), else the estimate. */
+async function travelMinutes(from: LatLng, to: LatLng): Promise<number> {
+  const r = await googleRoute(coarse(from), coarse(to));
+  return r ? Math.max(2, r.minutes + 2) : rideMinutes(from, to);
+}
+
 export async function getOrderTracking(order: Order): Promise<OrderTracking> {
   const stepIndex = STEPS.findIndex((s) => s.statuses.includes(order.status));
   const cancelled = order.status === 'Cancelled';
@@ -83,11 +93,11 @@ export async function getOrderTracking(order: Order): Promise<OrderTracking> {
   // ETA: from the rider's live position once they have the order; before that, shop → door.
   let etaMinutes: number | null = null;
   const onTheWay = order.status === 'PickedUpByAgent' || order.status === 'Out for Delivery';
-  if (destination && onTheWay && riderPos) etaMinutes = rideMinutes(riderPos, destination);
+  if (destination && onTheWay && riderPos) etaMinutes = await travelMinutes(riderPos, destination);
   else if (destination && shopPos && stepIndex >= 0 && stepIndex < 4) {
-    const toShop = riderPos && order.status === 'AcceptedByAgent' ? rideMinutes(riderPos, shopPos) : 10;
+    const toShop = riderPos && order.status === 'AcceptedByAgent' ? await travelMinutes(riderPos, shopPos) : 10;
     const prep = order.status === 'Pending' || order.status === 'Processing' ? 15 : 0;
-    etaMinutes = prep + toShop + rideMinutes(shopPos, destination);
+    etaMinutes = prep + toShop + (await travelMinutes(shopPos, destination));
   }
 
   return {

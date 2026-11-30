@@ -8,6 +8,9 @@ import { ProductCard } from '@/components/product/ProductCard';
 import { FlashDealCard } from '@/components/product/FlashDealCard';
 import { cn } from '@/lib/utils';
 import { DealsScroller } from '@/components/home/DealsScroller';
+import { NearYouRow } from '@/components/home/NearYouRow';
+import { useShopperPosition } from '@/hooks/use-shopper-position';
+import { NEAR_KM, shopDistances } from '@/lib/shop-distance';
 import type { Product, Vendor, Market, VendorBranch } from '@/lib/types';
 import { vendorInLocation, vendorMatchesQuery } from '@/lib/vendor-search';
 import { getSavedAddress, saveAddress, getAddressHistory, rememberAddress, forgetAddress, type SavedAddress } from '@/lib/delivery-address';
@@ -452,6 +455,22 @@ export default function HomePageClient({
   const shownProducts = useRevealMore(filteredProducts.length, filteredProducts);
   const vendorById = useMemo(() => new Map(mockVendors.map((v) => [v.id, v])), [mockVendors]);
 
+  // How far each shop is from the shopper (only shops with a map pin), for the cards and "Near you".
+  const shopperPos = useShopperPosition();
+  const distanceByVendor = useMemo(
+    () => (shopperPos ? shopDistances(shopperPos, mockVendors, branchesByVendor) : new Map<string, number>()),
+    [shopperPos, mockVendors, branchesByVendor],
+  );
+  const nearbyShops = useMemo(
+    () =>
+      mockVendors
+        .filter((v) => (distanceByVendor.get(v.id) ?? Infinity) <= NEAR_KM * 2)
+        .map((v) => ({ vendor: v, km: distanceByVendor.get(v.id)! }))
+        .sort((a, b) => a.km - b.km)
+        .slice(0, 12),
+    [mockVendors, distanceByVendor],
+  );
+
   // The Awoof row can be folded away; the choice is remembered in this browser.
   const [dealsOpen, setDealsOpen] = useState(true);
   useEffect(() => {
@@ -745,6 +764,8 @@ export default function HomePageClient({
               </section>
             )}
 
+            {searchTerm === '' && <NearYouRow shops={nearbyShops} />}
+
             {storesSection}
 
             {filteredProducts.length > 0 ? (
@@ -773,6 +794,7 @@ export default function HomePageClient({
                         vendorCountry={vendorCountry}
                         vendorMarketId={vendor?.marketId}
                         onViewVendorProfile={handleViewVendorProfile}
+                        distanceKm={distanceByVendor.get(product.vendorId)}
                       />
                     );
                   })}

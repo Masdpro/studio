@@ -1,5 +1,6 @@
 import { getUserRoles } from '@/lib/roles';
 import { startTradingRole, normalizeNigerianPhone } from '@/lib/verification';
+import { parsePin } from '@/lib/shop-pin';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -33,6 +34,11 @@ export async function POST(request: Request) {
   }
   const FIELDS = ['businessName', 'contactEmail', 'phone', 'streetAddress', 'city', 'country', 'externalStoreUrl', 'operatingHours', 'status', 'locationTag', 'marketId', 'latitude', 'longitude', 'slug', 'imageUrl'];
   const profile = Object.fromEntries(FIELDS.filter((k) => data?.[k] !== undefined).map((k) => [k, data[k]]));
+  const pin = parsePin(data?.latitude, data?.longitude);
+  if ('error' in pin) return NextResponse.json({ error: pin.error }, { status: 400 });
+  delete profile.latitude;
+  delete profile.longitude;
+  if (pin.pin) Object.assign(profile, pin.pin);
   if (profile.slug !== undefined) {
     const s = slugify(String(profile.slug));
     if (s.length < 3) return NextResponse.json({ error: 'Link name must have at least 3 letters or numbers.' }, { status: 400 });

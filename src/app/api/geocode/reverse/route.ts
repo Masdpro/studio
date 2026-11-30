@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { googleReverse } from '@/lib/google-maps';
 
 const UA = { 'User-Agent': 'Closebuy-Demo-App (contact: no-reply@closebuy.ng)' };
 
@@ -53,7 +54,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'lat and lon query params are required.' }, { status: 400 });
   }
 
-  const address = (await nominatim(lat, lon)) ?? (await bigDataCloud(lat, lon));
+  const la = Number(lat), lo = Number(lon);
+  const google = Number.isFinite(la) && Number.isFinite(lo) ? await googleReverse({ lat: la, lng: lo }) : null;
+  const address = google ?? (await nominatim(lat, lon)) ?? (await bigDataCloud(lat, lon));
   if (!address) return NextResponse.json({ error: 'Failed to resolve address.' }, { status: 502 });
   return NextResponse.json({ address });
 }

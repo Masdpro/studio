@@ -20,7 +20,7 @@ const TOURS: Record<TourKind, { side: Side; steps: Step[] }> = {
       { icon: ShoppingBag, title: 'Shop or Book', body: 'Use the switch at the top of Home. Shop is for things you buy; Book is for services like hair, repairs and cleaning.', tint: '#f59e0b' },
       { icon: Search, title: 'Find it fast', body: 'Search by name, then use the filter button to narrow by area, price or shop.', tint: '#0f766e' },
       { icon: Wallet, title: 'Pay your way', body: 'Pay online with Paystack or from your Closebuy wallet. Refunds go straight back to your wallet.', tint: '#7c3aed' },
-      { icon: Bike, title: 'Delivery or pickup', body: 'Delivery is a flat ₦1,000 per shop, or pick up yourself with a code. Follow your rider live from Orders.', tint: '#2563eb' },
+      { icon: Bike, title: 'Delivery or pickup', body: 'Delivery is priced by distance, from ₦1,000 for nearby shops, or pick up yourself with a code. Follow your rider live from Orders.', tint: '#2563eb' },
       { icon: CalendarCheck, title: 'Book in a few taps', body: 'See real prices and free times. Free to cancel or move up to 24 hours before.', tint: '#db2777' },
     ],
   },

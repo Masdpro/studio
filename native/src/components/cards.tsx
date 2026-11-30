@@ -1,3 +1,4 @@
+import { FAR_KM, NEAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/distance';
 import { router } from 'expo-router';
 import { BadgeCheck, Clock, MapPin, Zap } from 'lucide-react-native';
 import { Pressable, View, useWindowDimensions } from 'react-native';
@@ -18,7 +19,7 @@ export function useGridWidth(cols = 2, pad = 20, gap = 12) {
   return Math.floor((w - pad * 2 - gap * (cols - 1)) / cols);
 }
 
-export function ProductCard({ p, vendor, width }: { p: Product; vendor?: Vendor; width: number }) {
+export function ProductCard({ p, vendor, width, km }: { p: Product; vendor?: Vendor; width: number; km?: number }) {
   const c = useColors('shop');
   const off = percentOff(p);
   const out = p.stock === 0;
@@ -46,6 +47,7 @@ export function ProductCard({ p, vendor, width }: { p: Product; vendor?: Vendor;
       <View style={{ paddingHorizontal: 4, paddingTop: 8, paddingBottom: 2 }}>
         <Txt size={13} weight="700" numberOfLines={2} side="shop">{p.name}</Txt>
         {vendor ? <Txt size={11} muted side="shop" numberOfLines={1}>{vendor.businessName}</Txt> : null}
+        {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{formatDistance(km)}{km <= FAR_KM ? ` · ${naira(deliveryFeeFrom(km))} delivery` : ' away'}</Txt> : null}
         <Row gap={6} style={{ marginTop: 3 }}>
           <Txt size={14} weight="800" side="shop" color={c.primary}>{naira(priceOf(p))}</Txt>
           {off ? <Txt size={11} muted side="shop" style={{ textDecorationLine: 'line-through' }}>{naira(p.price)}</Txt> : null}
@@ -102,7 +104,7 @@ export function ProviderCard({ p }: { p: PublicProvider }) {
   );
 }
 
-export function StoreCard({ v, onPress }: { v: Vendor; onPress?: () => void }) {
+export function StoreCard({ v, onPress, km }: { v: Vendor; onPress?: () => void; km?: number }) {
   const c = useColors('shop');
   return (
     <Pressable
@@ -119,8 +121,9 @@ export function StoreCard({ v, onPress }: { v: Vendor; onPress?: () => void }) {
         </Row>
         <Row gap={4}>
           <MapPin size={11} color={c.muted} />
-          <Txt size={11} muted side="shop" numberOfLines={1} style={{ flex: 1 }}>{v.city}</Txt>
+          <Txt size={11} muted side="shop" numberOfLines={1} style={{ flex: 1 }}>{km != null ? `${formatDistance(km)} away` : v.city}</Txt>
         </Row>
+        {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{km <= FAR_KM ? `${naira(deliveryFeeFrom(km))} delivery` : ''}{km <= NEAR_KM ? ' · Local' : ''}</Txt> : null}
       </View>
     </Pressable>
   );

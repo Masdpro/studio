@@ -2,6 +2,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { ShopPinPicker } from '@/components/vendor/ShopPinPicker';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -50,6 +51,8 @@ const vendorRegistrationSchema = z.object({
   externalStoreUrl: zRule(rules.optionalUrl).optional(),
   operatingHours: z.string().min(5, { message: "Choose the days and times you are open." }),
   status: z.enum(vendorStatusOptions, { required_error: "Please select a status." }),
+  // Required: buyers near the shop see it first, and delivery is priced from here.
+  pin: z.object({ lat: z.number(), lng: z.number() }).nullable().superRefine((p, ctx) => { if (!p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Drop your shop pin on the map so buyers near you see you first.' }); }),
 });
 
 type VendorRegistrationFormValues = z.infer<typeof vendorRegistrationSchema>;
@@ -83,6 +86,7 @@ export function VendorRegistrationForm() {
       externalStoreUrl: '',
       operatingHours: DEFAULT_HOURS,
       status: 'Open',
+      pin: null,
     },
   });
 
@@ -94,7 +98,8 @@ export function VendorRegistrationForm() {
     }
     setIsLoading(true);
     try {
-      const { password, contactEmail, ...vendorProfile } = data;
+      const { password, contactEmail, pin, ...fields } = data;
+      const vendorProfile = { ...fields, latitude: pin?.lat, longitude: pin?.lng };
       if (user) {
         const res = await fetch('/api/vendor/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactEmail, ...vendorProfile }) });
         if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Could not save your profile.');
@@ -291,6 +296,22 @@ export function VendorRegistrationForm() {
                     <CountrySelect value={field.value ?? ''} onValueChange={field.onChange} />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="pin"
+              render={({ field, fieldState }) => (
+                <FormItem>
+                  <FormControl>
+                    <ShopPinPicker
+                      value={field.value ?? null}
+                      onChange={(p) => { field.onChange(p); form.clearErrors('pin'); }}
+                      address={[form.watch('streetAddress'), form.watch('city')].filter(Boolean).join(', ')}
+                      error={fieldState.error?.message}
+                    />
+                  </FormControl>
                 </FormItem>
               )}
             />

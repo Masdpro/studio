@@ -9,6 +9,7 @@ import { SideSwitch } from '@/components/SideSwitch';
 import { Chip, Empty, ErrorNote, IconButton, Img, Loading, Row, SearchBar, Section, Txt } from '@/components/ui';
 import { BOOKING_STATUS, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
+import { useShopDistances } from '@/lib/distance';
 import { initials, SERVICE_CATEGORIES } from '@/lib/service-categories';
 import { useSession } from '@/lib/session';
 import { useAutoLocation } from '@/lib/my-location';
@@ -89,6 +90,12 @@ function ShopHome() {
   const [shown, setShown] = useState(24);
   const w = useGridWidth();
   const vendorById = useMemo(() => new Map((data?.vendors ?? []).map((v) => [v.id, v])), [data]);
+  const distances = useShopDistances();
+  // Nearest shops first (those with a map pin), then the rest.
+  const shops = useMemo(
+    () => [...(data?.vendors ?? [])].sort((a, b) => (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity)).slice(0, 30),
+    [data, distances],
+  );
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of data?.products ?? []) if (p.category) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
@@ -127,10 +134,10 @@ function ShopHome() {
             {deals.length ? <DealsHero deals={deals} onPress={showDeals} /> : null}
           </View>
           {data?.vendors?.length ? (
-            <Section title="Shops near you" pad={PAD}>
+            <Section title={distances.size ? 'Near you' : 'Shops'} pad={PAD}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD }}>
-                {data.vendors.slice(0, 30).map((v) => (
-                  <StoreCard key={v.id} v={v} />
+                {shops.map((v) => (
+                  <StoreCard key={v.id} v={v} km={distances.get(v.id)} />
                 ))}
               </ScrollView>
             </Section>
@@ -164,7 +171,7 @@ function ShopHome() {
       renderItem={({ item }) => (
         <Row gap={12} style={{ paddingHorizontal: PAD, marginBottom: 12, alignItems: 'stretch' }}>
           {item.map((p) => (
-            <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} />
+            <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={distances.get(p.vendorId)} />
           ))}
         </Row>
       )}
