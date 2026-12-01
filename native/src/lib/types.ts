@@ -22,6 +22,8 @@ export type Vendor = {
   status?: 'Open' | 'Closed' | 'Opening Soon' | 'Temporarily Unavailable';
   /** Verified with CAC registration papers. */
   registered?: boolean;
+  /** Thumbs-up score from customers' reviews. */
+  reviews?: { positive: number; total: number; percent: number | null };
 };
 
 export type Branch = {

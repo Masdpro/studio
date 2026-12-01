@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Check, KeyRound, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { OrderReview } from '@/components/Reviews';
 import { Button, Card, Divider, ErrorNote, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { confirmAsk } from '@/lib/confirm';
@@ -125,6 +126,8 @@ export default function OrderScreen() {
         <Divider />
         <Txt side="shop" size={13} muted>{o.deliveryPreference === 'delivery' ? `Deliver to: ${o.deliveryAddress}` : `Collect from: ${o.pickupAddress}`}</Txt>
       </Card>
+
+      {o.status === 'Delivered' || o.status === 'PickedUpByCustomer' ? <OrderReview orderId={o.id} /> : null}
 
       <ErrorNote error={err ? new Error(err) : null} />
       {o.status === 'Pending' || o.status === 'Processing' ? (

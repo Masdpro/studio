@@ -3,7 +3,7 @@
  *
  * What happens:
  *  - Personal details are wiped: name, email, phone, saved address, bank account, ID documents and
- *    live-selfie photos, notifications, and the contact details on any store, service business or
+ *    live-selfie photos, notifications (and the phones registered for them), and the contact details on any store, service business or
  *    delivery profile (business names stay, because they appear on past orders and bookings).
  *  - The person is signed out everywhere and can never sign in to this account again.
  *  - Their store, service business or delivery profile disappears from Closebuy.
@@ -25,6 +25,8 @@ import {
   livenessChecks,
   notifications,
   orders,
+  pushTokens,
+  reviews,
   serviceProviders,
   users,
   verificationCodes,
@@ -130,6 +132,9 @@ export async function deleteAccount(userId: string, password: string, now = new 
     tx.delete(verificationCodes).where(eq(verificationCodes.userId, userId)).run();
     tx.delete(bankAccounts).where(eq(bankAccounts.userId, userId)).run();
     tx.delete(notifications).where(eq(notifications.userId, userId)).run();
+    tx.delete(pushTokens).where(eq(pushTokens.userId, userId)).run();
+    // Their thumbs up/down still count for the shop, but their words go.
+    tx.update(reviews).set({ comment: null }).where(eq(reviews.reviewerId, userId)).run();
     // Business and delivery profiles keep their name (it appears on past orders) but lose contact details.
     tx.update(vendors).set({ contactEmail: '', phone: '', streetAddress: '' }).where(eq(vendors.id, userId)).run();
     tx.update(serviceProviders).set({ contactEmail: '', phone: '', streetAddress: '' }).where(eq(serviceProviders.id, userId)).run();

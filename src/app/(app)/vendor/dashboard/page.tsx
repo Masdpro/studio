@@ -2,6 +2,7 @@
 'use client';
 import { BranchPurchases } from '@/components/vendor/BranchPurchases';
 import { RestockAlert } from '@/components/vendor/RestockAlert';
+import { ShopReviews } from '@/components/reviews/ShopReviews';
 import { VendorAnalytics } from '@/components/vendor/VendorAnalytics';
 import { StoreLinkCard } from '@/components/vendor/StoreLinkCard';
 import { AccountVerification } from '@/components/account/AccountVerification';
@@ -30,6 +31,11 @@ export default function VendorDashboardPage() {
   const scrolling = useScrolling();
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [tab, setTab] = useState('profile');
+  // Links from notifications open a tab directly, e.g. /vendor/dashboard?tab=reviews.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t && ['profile', 'branches', 'analytics', 'reviews'].includes(t)) setTab(t);
+  }, []);
   const [displayedVendorOrders, setDisplayedVendorOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -242,9 +248,7 @@ export default function VendorDashboardPage() {
               <InfoTip>See what customers are saying about your service.</InfoTip></CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground">
-                Customer ratings and comments will show here soon.
-              </p>
+              {vendor ? <ShopReviews vendorId={vendor.id} title="Latest reviews" emptyText="No reviews yet. Customers can review an order once they have received it." limit={50} /> : null}
             </CardContent>
           </Card>
         </TabsContent>

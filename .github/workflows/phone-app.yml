@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
     defaults:
       run:
         working-directory: native
@@ -49,6 +50,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
+      - name: Add Firebase settings for push notifications when they are set
+        if: ${{ env.GOOGLE_SERVICES_JSON != '' }}
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
       - run: npx expo prebuild --platform android --no-install
       - name: Use the upload key when it is set
         if: ${{ env.KEYSTORE_B64 != '' }}

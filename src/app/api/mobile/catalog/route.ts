@@ -1,5 +1,6 @@
 import { mixByVendor } from '@/lib/product-mix';
 import { NextResponse } from 'next/server';
+import { reviewSummaries, reviewSummary } from '@/lib/services/reviews';
 import { getProducts, getProductsByVendor, suspendedVendorIds } from '@/lib/services/products';
 import { getVendorById, getVendors } from '@/lib/services/vendors';
 import { getMarkets } from '@/lib/services/markets';
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
     if (!vendor || suspendedVendorIds().has(vendorId)) return NextResponse.json({ error: 'This shop is not available.' }, { status: 404 });
     const [products, branches] = await Promise.all([getProductsByVendor(vendorId), getBranchesByVendor(vendorId)]);
     const { contactEmail: _e, ...shop } = vendor;
-    return NextResponse.json({ vendor: { ...shop, registered: registeredVendorIds().has(vendorId) }, products, branches: branches.map(({ accountEmail: _a, ...b }) => b) }, noStore);
+    return NextResponse.json({ vendor: { ...shop, registered: registeredVendorIds().has(vendorId), reviews: reviewSummary('vendor', vendorId) }, products, branches: branches.map(({ accountEmail: _a, ...b }) => b) }, noStore);
   }
 
   const side = params.get('side');
@@ -36,11 +37,12 @@ export async function GET(request: Request) {
     const [products, vendors, markets, branches] = await Promise.all([getProducts(), getVendors(), getMarkets(), getAllBranches()]);
     // Shops verified with CAC papers show a "Registered business" badge.
     const registered = registeredVendorIds();
+    const scores = reviewSummaries('vendor', vendors.map((v) => v.id));
     // Contact emails aren't needed to browse; keep them off the wire.
     Object.assign(body, {
       // Shops take turns, so every vendor's products get seen (rotates hourly).
       products: mixByVendor(products),
-      vendors: vendors.map(({ contactEmail: _e, ...v }) => ({ ...v, registered: registered.has(v.id) })),
+      vendors: vendors.map(({ contactEmail: _e, ...v }) => ({ ...v, registered: registered.has(v.id), reviews: scores[v.id] })),
       markets,
       branches: branches.map(({ accountEmail: _a, ...b }) => b),
     });

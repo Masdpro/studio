@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
 import { ApprovalBanner } from '@/components/Stat';
+import { ReviewList, ReviewScore, type ReviewItem, type ReviewSummary } from '@/components/Reviews';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Loading, Pill, Row, Screen, Sheet, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useRoleApproval } from '@/lib/business';
@@ -29,6 +30,7 @@ export default function AgentHome() {
   const { user } = useSession();
   const approval = useRoleApproval('delivery_agent');
   const q = useGet<{ orders: Order[] }>(['agent-orders'], '/api/orders?as=agent', { refetchInterval: 20000 });
+  const reviews = useGet<{ summary: ReviewSummary; reviews: ReviewItem[] }>(['agent-reviews'], '/api/delivery-agent/reviews');
   const [tab, setTab] = useState<'mine' | 'open' | 'done'>('mine');
   const [deliver, setDeliver] = useState<Order | null>(null);
   const [code, setCode] = useState('');
@@ -62,6 +64,15 @@ export default function AgentHome() {
       <Stack.Screen options={{ title: 'Deliveries', headerRight: () => <TourButton kind="agent" /> }} />
       <QuickTour kind="agent" visible={tour.open} onClose={tour.close} />
       <ApprovalBanner side="shop" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
+      {reviews.data?.summary.total ? (
+        <Card side="shop" style={{ marginTop: 12 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Txt side="shop" weight="700">Customers rate you</Txt>
+            <ReviewScore summary={reviews.data.summary} />
+          </Row>
+          {reviews.data.reviews.some((r) => r.comment) ? <View style={{ marginTop: 6 }}><ReviewList reviews={reviews.data.reviews.slice(0, 3)} /></View> : null}
+        </Card>
+      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12 }}>
         <Chip side="shop" label={`My jobs${mine.length ? ` (${mine.length})` : ''}`} active={tab === 'mine'} onPress={() => setTab('mine')} />
         <Chip side="shop" label={`Available${open.length ? ` (${open.length})` : ''}`} active={tab === 'open'} onPress={() => setTab('open')} />

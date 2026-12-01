@@ -9,7 +9,8 @@ import { GET as search } from '@/app/api/geocode/search/route';
 import { makeVendor } from './helpers';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-let fetchSpy: ReturnType<typeof vi.spyOn>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let fetchSpy: any;
 
 beforeEach(() => {
   process.env.GOOGLE_MAPS_API_KEY = 'test-maps-key';
@@ -82,6 +83,6 @@ describe('without a key', () => {
     expect(await googleAutocomplete('yaba', null)).toBeNull();
     expect(await googleRoute({ lat: 6, lng: 3 }, { lat: 6.1, lng: 3.1 })).toBeNull();
     await search(new Request('http://t/api/geocode/search?q=yaba%20road'));
-    expect(fetchSpy.mock.calls.every(([u]) => !String(u).includes('googleapis'))).toBe(true);
+    expect(fetchSpy.mock.calls.every(([u]: unknown[]) => !String(u).includes('googleapis'))).toBe(true);
   });
 });

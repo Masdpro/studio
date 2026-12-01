@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   if (file.size > MAX_VIDEO_BYTES) return NextResponse.json({ error: 'Video is too large. The limit is 25 MB.' }, { status: 413 });
   const buffer = Buffer.from(await file.arrayBuffer());
   const ext = detectVideoExtension(buffer);
-  if (!ext) return NextResponse.json({ error: 'Only MP4 or WebM videos are allowed.' }, { status: 415 });
+  if (!ext) return NextResponse.json({ error: 'Only MP4 or WebM videos are allowed. On an iPhone, choose Settings → Camera → Formats → Most Compatible, or send it from the Closebuy app.' }, { status: 415 });
   const name = `${randomUUID()}.${ext}`;
   await saveFile('public', name, buffer, VIDEO_CONTENT_TYPES[ext]);
   return NextResponse.json({ url: `${UPLOAD_URL_PREFIX}${name}` }, { status: 201 });

@@ -59,8 +59,24 @@ Both are in this repo; **the live site must be deployed with them before the app
 
 ## Not done yet (needs your accounts first)
 
-- **Push notifications**: needs a Firebase project (Android) and an Apple push key (iPhone).
 - **Opening cbuyapp.com links in the app**: needs the Play signing fingerprint and Apple Team ID.
+
+## Push notifications
+
+Every Closebuy notification (new order, rider assigned, booking, payout…) is pushed to the phones signed
+in to that account, and also emailed. Tapping one opens the matching screen. The app asks for permission
+right after sign-in. To switch it on:
+
+1. **Expo** (free account at expo.dev): run `npx eas-cli init` in `native/` (or create the project on
+   expo.dev) and put the project id in `app.json` → `extra.eas.projectId`.
+2. **Android**: create a Firebase project, add an Android app with package `com.cbuyapp.closebuy`, and download
+   `google-services.json`. Add its contents as the GitHub secret `GOOGLE_SERVICES_JSON`. In Firebase →
+   Project settings → Service accounts, generate a private key and upload it on expo.dev → the project →
+   Credentials → Android → FCM V1 service account key.
+3. **iPhone** (needs the Apple Developer Program): `npx eas-cli credentials` creates the Apple push key.
+
+Until these are set the app works as before and notifications arrive by email. The server sends through
+Expo's push service (`src/lib/services/push.ts`); `PUSH_NOTIFICATIONS=off` turns sending off.
 
 ## Changing the app
 

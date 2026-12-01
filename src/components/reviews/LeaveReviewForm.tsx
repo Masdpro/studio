@@ -1,211 +1,90 @@
-// src/components/reviews/LeaveReviewForm.tsx
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import * as z from 'zod';
-import { rules } from '@/lib/field-rules';
-import { zRule } from '@/lib/form-rules';
-
+import { useState } from 'react';
+import { Bike, Loader2, Store, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, MessageSquare, Building, Bike } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-const reviewSchema = z.object({
-  vendorRating: z.enum(['positive', 'negative'], { required_error: "Please rate the vendor." }),
-  vendorComment: zRule(rules.maxLength(500, 'your comment')).optional(),
-  agentRating: z.enum(['positive', 'negative']).optional(),
-  agentComment: zRule(rules.maxLength(500, 'your comment')).optional(),
-});
+type Rating = 'positive' | 'negative';
+const MAX = 500;
 
-type ReviewFormValues = z.infer<typeof reviewSchema>;
-
-interface LeaveReviewFormProps {
-  orderId: string;
-  vendorId: string;
-  deliveryAgentId?: string;
-  onReviewSubmit: () => void;
+function Thumbs({ value, onChange, label }: { value: Rating | null; onChange: (r: Rating) => void; label: string }) {
+  return (
+    <div className="flex gap-3" role="radiogroup" aria-label={label}>
+      {(['positive', 'negative'] as const).map((r) => {
+        const on = value === r;
+        const Icon = r === 'positive' ? ThumbsUp : ThumbsDown;
+        return (
+          <button
+            key={r}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(r)}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 rounded-lg border p-3 text-sm font-medium transition-colors',
+              on ? (r === 'positive' ? 'border-green-600 bg-green-50 text-green-700' : 'border-red-500 bg-red-50 text-red-700') : 'hover:bg-muted',
+            )}
+          >
+            <Icon className="h-5 w-5" /> {r === 'positive' ? 'Good' : 'Not good'}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
-export function LeaveReviewForm({ orderId, vendorId, deliveryAgentId, onReviewSubmit }: LeaveReviewFormProps) {
+/** Thumbs up or down (and an optional comment) for the shop and, on a delivery, the rider. Saved once. */
+export function LeaveReviewForm({ orderId, hasRider, onReviewSubmit }: { orderId: string; hasRider: boolean; onReviewSubmit: () => void }) {
   const { toast } = useToast();
-  const form = useForm<ReviewFormValues>({
-    resolver: zodResolver(reviewSchema),
-    // Check each entry as soon as the person leaves it.
-    mode: 'onTouched',
-    defaultValues: {
-      vendorRating: undefined,
-      vendorComment: '',
-      agentRating: undefined,
-      agentComment: '',
-    },
-  });
+  const [shop, setShop] = useState<Rating | null>(null);
+  const [shopNote, setShopNote] = useState('');
+  const [rider, setRider] = useState<Rating | null>(null);
+  const [riderNote, setRiderNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function onSubmit(data: ReviewFormValues) {
-    console.log('Review for order:', orderId, {
-      vendorReview: {
-        vendorId,
-        rating: data.vendorRating,
-        comment: data.vendorComment,
-      },
-      ...(deliveryAgentId && data.agentRating && { // only include agent review if agentId and rating exist
-        agentReview: {
-          agentId: deliveryAgentId,
-          rating: data.agentRating,
-          comment: data.agentComment,
-        }
-      })
-    });
-    
-    toast({
-      title: 'Review Submitted!',
-      description: 'Thank you for your feedback.',
-    });
-    onReviewSubmit(); // Close dialog or update UI
-    form.reset();
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!shop) return setError('Rate the shop with a thumbs up or down.');
+    setError(null);
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vendor: { rating: shop, comment: shopNote }, ...(hasRider && rider ? { agent: { rating: rider, comment: riderNote } } : {}) }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error ?? 'Could not save your review.');
+      toast({ title: 'Thanks for your review', description: 'It helps other shoppers choose.' });
+      onReviewSubmit();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your review.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        {/* Vendor Review Section */}
-        <div className="space-y-4 p-4 border rounded-md">
-          <h3 className="text-lg font-semibold flex items-center">
-            <Building className="h-5 w-5 mr-2 text-primary" />
-            Rate Vendor: <span className="text-sm text-muted-foreground ml-1">({vendorId})</span>
-          </h3>
-          <FormField
-            control={form.control}
-            name="vendorRating"
-            render={({ field }) => (
-              <FormItem className="space-y-3">
-                <FormLabel>Your rating for the vendor:</FormLabel>
-                <FormControl>
-                  <RadioGroup
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    className="flex gap-4"
-                  >
-                    <FormItem className="flex items-center space-x-2">
-                      <FormControl>
-                        <RadioGroupItem value="positive" id={`vendor-positive-${orderId}`} className="sr-only" />
-                      </FormControl>
-                      <FormLabel
-                        htmlFor={`vendor-positive-${orderId}`}
-                        className={`flex items-center gap-2 p-3 rounded-md border cursor-pointer transition-colors ${field.value === 'positive' ? 'bg-green-100 border-green-500 text-green-700' : 'hover:bg-muted'}`}
-                      >
-                        <ThumbsUp className="h-6 w-6" /> Positive
-                      </FormLabel>
-                    </FormItem>
-                    <FormItem className="flex items-center space-x-2">
-                      <FormControl>
-                        <RadioGroupItem value="negative" id={`vendor-negative-${orderId}`} className="sr-only" />
-                      </FormControl>
-                      <FormLabel
-                        htmlFor={`vendor-negative-${orderId}`}
-                        className={`flex items-center gap-2 p-3 rounded-md border cursor-pointer transition-colors ${field.value === 'negative' ? 'bg-red-100 border-red-500 text-red-700' : 'hover:bg-muted'}`}
-                      >
-                        <ThumbsDown className="h-6 w-6" /> Negative
-                      </FormLabel>
-                    </FormItem>
-                  </RadioGroup>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="vendorComment"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="flex items-center"><MessageSquare className="h-4 w-4 mr-2 text-muted-foreground" />Vendor Comment (Optional)</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="Share your experience with the vendor..." {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+    <form onSubmit={submit} className="space-y-6">
+      <div className="space-y-3">
+        <p className="flex items-center gap-2 font-semibold"><Store className="h-5 w-5 text-primary" /> How was the shop?</p>
+        <Thumbs value={shop} onChange={setShop} label="Rate the shop" />
+        <Textarea placeholder="What went well or could be better? (optional)" value={shopNote} maxLength={MAX} onChange={(e) => setShopNote(e.target.value)} />
+      </div>
+      {hasRider && (
+        <div className="space-y-3">
+          <p className="flex items-center gap-2 font-semibold"><Bike className="h-5 w-5 text-primary" /> How was the rider? <span className="text-xs font-normal text-muted-foreground">(optional)</span></p>
+          <Thumbs value={rider} onChange={setRider} label="Rate the rider" />
+          {rider && <Textarea placeholder="Anything to add about the delivery? (optional)" value={riderNote} maxLength={MAX} onChange={(e) => setRiderNote(e.target.value)} />}
         </div>
-
-        {/* Delivery Agent Review Section - Only if deliveryAgentId is present */}
-        {deliveryAgentId && (
-          <div className="space-y-4 p-4 border rounded-md">
-            <h3 className="text-lg font-semibold flex items-center">
-              <Bike className="h-5 w-5 mr-2 text-primary" />
-              Rate Delivery Agent: <span className="text-sm text-muted-foreground ml-1">({deliveryAgentId})</span>
-            </h3>
-             <FormField
-              control={form.control}
-              name="agentRating"
-              render={({ field }) => (
-                <FormItem className="space-y-3">
-                  <FormLabel>Your rating for the delivery agent:</FormLabel>
-                   <FormControl>
-                    <RadioGroup
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      className="flex gap-4"
-                    >
-                      <FormItem className="flex items-center space-x-2">
-                        <FormControl>
-                          <RadioGroupItem value="positive" id={`agent-positive-${orderId}`} className="sr-only" />
-                        </FormControl>
-                        <FormLabel
-                          htmlFor={`agent-positive-${orderId}`}
-                          className={`flex items-center gap-2 p-3 rounded-md border cursor-pointer transition-colors ${field.value === 'positive' ? 'bg-green-100 border-green-500 text-green-700' : 'hover:bg-muted'}`}
-                        >
-                          <ThumbsUp className="h-6 w-6" /> Positive
-                        </FormLabel>
-                      </FormItem>
-                      <FormItem className="flex items-center space-x-2">
-                        <FormControl>
-                           <RadioGroupItem value="negative" id={`agent-negative-${orderId}`} className="sr-only" />
-                        </FormControl>
-                        <FormLabel
-                          htmlFor={`agent-negative-${orderId}`}
-                          className={`flex items-center gap-2 p-3 rounded-md border cursor-pointer transition-colors ${field.value === 'negative' ? 'bg-red-100 border-red-500 text-red-700' : 'hover:bg-muted'}`}
-                        >
-                          <ThumbsDown className="h-6 w-6" /> Negative
-                        </FormLabel>
-                      </FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="agentComment"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex items-center"><MessageSquare className="h-4 w-4 mr-2 text-muted-foreground" />Agent Comment (Optional)</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Share your experience with the delivery agent..." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        )}
-
-        <Button type="submit" className="w-full bg-primary hover:bg-primary/90">
-          Submit Reviews
-        </Button>
-      </form>
-    </Form>
+      )}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" className="w-full" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Send review</Button>
+      <p className="text-center text-xs text-muted-foreground">Reviews can’t be changed once sent. Shoppers see your first name with your comment.</p>
+    </form>
   );
 }

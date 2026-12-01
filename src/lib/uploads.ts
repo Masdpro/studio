@@ -41,10 +41,17 @@ export function detectDocumentExtension(buf: Buffer): keyof typeof DOCUMENT_CONT
 export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 export const VIDEO_CONTENT_TYPES: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm' };
 
-/** Identifies MP4 / WebM from the file's own bytes. QuickTime (.mov) is rejected: it doesn't play in most browsers. */
+/**
+ * Identifies MP4 / WebM from the file's own bytes. HEVC (H.265) video, the iPhone camera's usual format,
+ * is rejected because most browsers can't play it. A QuickTime (.mov) file holding ordinary H.264 video
+ * (what the phone app sends from an iPhone) plays like an MP4, so it is stored as one.
+ */
 export function detectVideoExtension(buf: Buffer): keyof typeof VIDEO_CONTENT_TYPES | null {
   if (buf.length < 12) return null;
   if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'webm';
-  if (buf.subarray(4, 8).toString('ascii') === 'ftyp' && buf.subarray(8, 12).toString('ascii') !== 'qt  ') return 'mp4';
-  return null;
+  if (buf.subarray(4, 8).toString('ascii') !== 'ftyp') return null;
+  const quickTime = buf.subarray(8, 12).toString('ascii') === 'qt  ';
+  if (!quickTime) return 'mp4';
+  const hevc = buf.includes('hvc1') || buf.includes('hev1');
+  return hevc || !buf.includes('avc1') ? null : 'mp4';
 }

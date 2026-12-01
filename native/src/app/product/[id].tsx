@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { percentOff, priceOf, RegisteredBadge } from '@/components/cards';
+import { ProductVideo } from '@/components/ProductVideo';
 import { Button, Chip, Empty, IconButton, Img, Loading, Row, Screen, Txt, H1 } from '@/components/ui';
 import { useCart } from '@/lib/cart';
 import { initials } from '@/lib/service-categories';
@@ -165,6 +166,8 @@ export default function ProductScreen() {
         ) : null}
 
         {p.description ? <Txt side="shop" size={14} muted style={{ lineHeight: 22 }}>{p.description}</Txt> : null}
+
+        {p.videoUrl ? <ProductVideo url={p.videoUrl} /> : null}
 
         <Row gap={10}>
           <Tile icon={<Truck size={20} color={c.text} />} title="Delivery" body="A rider brings it to you" />

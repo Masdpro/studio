@@ -73,3 +73,16 @@ export async function uploadImage(path: string, uri: string, extra: Record<strin
   for (const [k, v] of Object.entries(extra)) form.append(k, v);
   return api(path, { method: 'POST', form });
 }
+
+/** Uploads a product video picked on the phone (MP4, or an iPhone's H.264 .mov) to the video upload API. */
+export async function uploadVideo(path: string, uri: string): Promise<{ url: string }> {
+  const form = new FormData();
+  const name = uri.split('/').pop()?.split('?')[0] || 'video.mp4';
+  if (uri.startsWith('blob:') || uri.startsWith('data:')) {
+    const blob = await (await fetch(uri)).blob();
+    form.append('file', blob, name.includes('.') ? name : 'video.mp4');
+  } else {
+    form.append('file', { uri, name, type: /\.mov$/i.test(name) ? 'video/quicktime' : 'video/mp4' } as any);
+  }
+  return api(path, { method: 'POST', form });
+}

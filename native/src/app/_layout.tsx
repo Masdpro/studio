@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CartProvider } from '@/lib/cart';
+import { PushNotifications } from '@/lib/push';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
 import { SideProvider, useSide } from '@/lib/side';
@@ -56,6 +57,7 @@ function Navigator() {
   return (
     <>
       <StatusBar style={c.dark ? 'light' : 'dark'} />
+      <PushNotifications />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: c.bg },

@@ -61,6 +61,14 @@
           "locationWhenInUsePermission": "Closebuy uses your location to show shops near you and fill in your delivery address. Riders share their position with the customer while delivering."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#E8603C",
+          "defaultChannel": "default"
+        }
+      ],
       "./plugins/with-release-signing"
     ],
     "experiments": {

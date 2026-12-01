@@ -4,6 +4,7 @@ import { eq, and, desc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import type { AppNotification } from '@/lib/types';
 import { emailNotification } from '@/lib/services/notification-email';
+import { pushNotification } from '@/lib/services/push';
 
 export async function createNotification(data: {
   userId: string;
@@ -24,7 +25,8 @@ export async function createNotification(data: {
       read: false,
     })
     .run();
-  // Also by email (in the background) until push notifications are live.
+  // Also to the phone app (push) and by email, in the background.
+  void pushNotification(data.userId, data.message, data.link);
   void emailNotification(data.userId, data.message, data.link);
 }
 

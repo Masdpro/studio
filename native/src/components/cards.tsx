@@ -1,6 +1,6 @@
 import { FAR_KM, NEAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/distance';
 import { router } from 'expo-router';
-import { BadgeCheck, Clock, MapPin, Zap } from 'lucide-react-native';
+import { BadgeCheck, Clock, MapPin, ThumbsUp, Zap } from 'lucide-react-native';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useColors } from '@/lib/side';
 import { categoryLabel, initials } from '@/lib/service-categories';
@@ -124,6 +124,12 @@ export function StoreCard({ v, onPress, km }: { v: Vendor; onPress?: () => void;
           <Txt size={11} muted side="shop" numberOfLines={1} style={{ flex: 1 }}>{km != null ? `${formatDistance(km)} away` : v.city}</Txt>
         </Row>
         {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{km <= FAR_KM ? `${naira(deliveryFeeFrom(km))} delivery` : ''}{km <= NEAR_KM ? ' · Local' : ''}</Txt> : null}
+        {v.reviews?.total ? (
+          <Row gap={3}>
+            <ThumbsUp size={11} color={c.success} />
+            <Txt size={11} side="shop" muted numberOfLines={1}>{v.reviews.percent}% · {v.reviews.total}</Txt>
+          </Row>
+        ) : null}
       </View>
     </Pressable>
   );

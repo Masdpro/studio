@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Camera, ImagePlus, X } from 'lucide-react-native';
+import { Camera, ImagePlus, PackageCheck, Video, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { Button, Field, Img, Row, Screen, Txt } from '@/components/ui';
-import { api, uploadImage } from '@/lib/api';
+import { ProductVideo } from '@/components/ProductVideo';
+import { api, uploadImage, uploadVideo } from '@/lib/api';
 import { confirmAsk } from '@/lib/confirm';
-import { pickPhoto } from '@/lib/pick';
+import { pickPhoto, pickVideo } from '@/lib/pick';
 import { useGet } from '@/lib/query';
 import { useColors } from '@/lib/side';
 import { radius } from '@/lib/theme';
@@ -40,6 +41,11 @@ export default function EditProduct() {
   const dealTooHigh = awoof && !!f.discountPrice && !!f.price && Number(f.discountPrice) >= Number(f.price);
   const [image, setImage] = useState<string | null>(null);
   const [gallery, setGallery] = useState<string[]>([]);
+  const [video, setVideo] = useState('');
+  // Stock counted per colour, size or branch is changed on its own screen.
+  const stockRows = useGet<{ rows: { location: string; color: string; size: string }[] }>(['vendor-stock', id], isNew ? null : `/api/vendor/products/${id}/stock`);
+  const rows = stockRows.data?.rows ?? [];
+  const splitStock = rows.length > 1 || rows.some((r) => r.color || r.size);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -53,7 +59,24 @@ export default function EditProduct() {
     setAwoof(!!p.isAwoof);
     setImage(p.imageUrl);
     setGallery(p.galleryImages ?? []);
+    setVideo(p.videoUrl ?? '');
   }, [p]);
+
+  const addVideo = async (camera = false) => {
+    const picked = await pickVideo({ camera });
+    if (!picked) return;
+    if (picked.size && picked.size > 25 * 1024 * 1024) return setErr('That video is over 25 MB. Choose a shorter one (up to a minute).');
+    setBusy('video');
+    setErr(null);
+    try {
+      const { url } = await uploadVideo('/api/vendor/upload-video', picked.uri);
+      setVideo(url);
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const addPhoto = async (main: boolean, camera = false) => {
     const uri = await pickPhoto({ camera, square: true });
@@ -85,11 +108,14 @@ export default function EditProduct() {
       description: f.description.trim(),
       imageUrl: image,
       galleryImages: gallery,
+      videoUrl: video || null,
       colors: list(f.colors),
       sizes: list(f.sizes),
     };
-    if (f.stock.trim() !== '' && !(p?.variantStock?.length)) body.stock = Number(f.stock);
-    if (f.stock.trim() === '' && !isNew) body.stock = null;
+    if (!splitStock) {
+      if (f.stock.trim() !== '') body.stock = Number(f.stock);
+      else if (!isNew) body.stock = null;
+    }
     try {
       if (isNew) await api('/api/vendor/products', { body });
       else await api(`/api/products/${id}`, { method: 'PATCH', body });
@@ -147,11 +173,37 @@ export default function EditProduct() {
           </Pressable>
         ) : null}
       </ScrollView>
+      <Txt side="shop" size={13} weight="600" style={{ marginBottom: 6 }}>Video (optional)</Txt>
+      {video ? (
+        <View style={{ marginBottom: 16 }}>
+          <ProductVideo url={video} style={{ height: 180 }} />
+          <Button side="shop" small kind="ghost" title="Remove video" icon={<X size={14} color={c.text} />} onPress={() => setVideo('')} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
+        </View>
+      ) : (
+        <Row gap={8} style={{ marginBottom: 16 }}>
+          <Button side="shop" small kind="ghost" title="Record video" icon={<Video size={14} color={c.text} />} loading={busy === 'video'} disabled={!!busy} onPress={() => addVideo(true)} style={{ flex: 1 }} />
+          <Button side="shop" small kind="ghost" title="Choose video" disabled={!!busy} onPress={() => addVideo(false)} style={{ flex: 1 }} />
+        </Row>
+      )}
       <Field side="shop" label="Name" {...field('name')} />
       <Row gap={10}>
         <View style={{ flex: 1 }}><Field side="shop" label="Price (₦)" {...field('price', (t) => t.replace(/[^\d.]/g, ''))} keyboardType="decimal-pad" /></View>
-        <View style={{ flex: 1 }}><Field side="shop" label="Stock" {...field('stock', (t) => t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Not counted" editable={!p?.variantStock?.length} hint={p?.variantStock?.length ? 'Counted per colour/size on the website' : undefined} /></View>
+        <View style={{ flex: 1 }}>
+          {splitStock ? (
+            <View style={{ marginBottom: 14 }}>
+              <Txt side="shop" size={13} weight="600" style={{ marginBottom: 6 }}>Stock</Txt>
+              <Button side="shop" kind="ghost" title={`${p?.stock ?? 0} · Manage`} icon={<PackageCheck color={c.text} size={16} />} onPress={() => router.push(`/vendor/stock/${id}`)} />
+            </View>
+          ) : (
+            <Field side="shop" label="Stock" {...field('stock', (t) => t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Not counted" />
+          )}
+        </View>
       </Row>
+      {!isNew && !splitStock ? (
+        <Pressable onPress={() => router.push(`/vendor/stock/${id}`)} style={{ marginTop: -6, marginBottom: 14 }}>
+          <Txt side="shop" size={12} weight="600" color={c.primary}>Count by colour, size or branch, set the low-stock alert and see changes</Txt>
+        </Pressable>
+      ) : null}
       <Row style={{ justifyContent: 'space-between', marginBottom: 10 }}>
         <View style={{ flex: 1 }}>
           <Txt side="shop" weight="600">Awoof deal</Txt>

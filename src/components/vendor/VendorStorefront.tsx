@@ -12,6 +12,7 @@ import { getBranchChoice, setBranchChoice } from '@/lib/branch-choice';
 import { cn } from '@/lib/utils';
 import { Check } from 'lucide-react';
 import type { Market, Product, Vendor, VendorBranch } from '@/lib/types';
+import { ShopReviews } from '@/components/reviews/ShopReviews';
 
 type Place = {
   key: string;
@@ -135,6 +136,7 @@ export function VendorStorefront({
         </div>
       </section>
 
+      <div className="mb-10"><ShopReviews vendorId={vendor.id} /></div>
 
       <h2 id="products" className="text-lg font-semibold mb-3 scroll-mt-20">Products</h2>
       {multi && (

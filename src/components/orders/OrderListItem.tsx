@@ -134,7 +134,6 @@ export function OrderListItem({
       : userRole === 'vendor' ? (order.customerName ? `Order for ${order.customerName}` : 'Customer order')
         : order.vendorName ?? 'Delivery';
 
-  const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
 
 
@@ -317,11 +316,7 @@ export function OrderListItem({
             )}
 
             {canLeaveReview && (
-              <ReviewDialog
-                order={order}
-                onReviewSubmitted={() => setReviewSubmitted(true)}
-                isReviewSubmitted={reviewSubmitted}
-              />
+              <ReviewDialog order={order} />
             )}
           </div>
         </CardFooter>

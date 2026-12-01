@@ -5,8 +5,8 @@ import { renderEmail } from '@/lib/email-template';
 import { sendEmail } from '@/lib/notify';
 
 /**
- * Until the phone app's push notifications (and SMS) are live, every in-app notification is also
- * emailed, so customers, vendors, riders and pros hear about orders even with Closebuy closed.
+ * Every in-app notification is also emailed (as well as pushed to the phone app, see push.ts), so
+ * customers, vendors, riders and pros hear about orders even without the app installed.
  */
 
 const appUrl = () => (process.env.NEXTAUTH_URL ?? 'https://cbuyapp.com').replace(/\/$/, '');

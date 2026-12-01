@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, onApiSignedOut, setApiToken } from './api';
+import { forgetThisPhone } from './push-token';
 import { storage } from './storage';
 import type { Role, User } from './types';
 import { queryClient } from './query';
@@ -64,9 +65,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  // Stop this phone's notifications for the account first, while still signed in.
+  const signOut = useCallback(async () => {
+    await forgetThisPhone();
+    await clear();
+  }, [clear]);
+
   const value = useMemo<SessionState>(
-    () => ({ ready, user, signIn, signOut: clear, refresh, has: (r) => !!user?.roles?.includes(r) }),
-    [ready, user, signIn, clear, refresh]
+    () => ({ ready, user, signIn, signOut, refresh, has: (r) => !!user?.roles?.includes(r) }),
+    [ready, user, signIn, signOut, refresh]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

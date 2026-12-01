@@ -7,6 +7,7 @@ import { useTradingStatus } from '@/hooks/use-trading-status';
 import { useState, useEffect, useCallback } from 'react';
 import type { Order, DeliveryAgent } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ReviewScore, type ReviewSummary } from '@/components/reviews/ShopReviews';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Package, Wallet, UserCircle, MapPin, Route as RouteIcon, DollarSign, ClipboardList, Bike, Loader2 } from 'lucide-react';
@@ -179,7 +180,7 @@ export default function DeliveryAgentDashboardPage() {
           <Bike className="h-6 w-6 text-primary md:h-8 md:w-8" />
           Hi, {agent.name.split(' ')[0]}
         <InfoTip>Your deliveries and earnings.</InfoTip></h1>
-        
+        <RiderScore />
       </div>
 
       <div className="grid gap-5 md:grid-cols-2 md:gap-8">
@@ -294,4 +295,17 @@ export default function DeliveryAgentDashboardPage() {
       )}
     </div>
   );
+}
+
+/** The rider's thumbs-up score from customers, once they have reviews. */
+function RiderScore() {
+  const [summary, setSummary] = useState<ReviewSummary | null>(null);
+  useEffect(() => {
+    fetch('/api/delivery-agent/reviews')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setSummary(d.summary))
+      .catch(() => {});
+  }, []);
+  if (!summary?.total) return null;
+  return <p className="mt-1 text-sm text-muted-foreground">Customers rate you: <ReviewScore summary={summary} /></p>;
 }

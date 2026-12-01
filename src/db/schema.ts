@@ -185,16 +185,21 @@ export const orders = sqliteTable('orders', {
   deliveryCodeAttempts: integer('delivery_code_attempts').notNull().default(0),
 });
 
-export const reviews = sqliteTable('reviews', {
-  id: text('id').primaryKey(),
-  orderId: text('order_id').notNull(),
-  reviewerId: text('reviewer_id').notNull(),
-  revieweeType: text('reviewee_type', { enum: ['vendor', 'delivery_agent'] }).notNull(),
-  revieweeId: text('reviewee_id').notNull(),
-  rating: text('rating', { enum: ['positive', 'negative'] }).notNull(),
-  comment: text('comment'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-});
+/** A customer's thumbs up/down (and comment) on the shop or the rider after a completed order: one of each per order. */
+export const reviews = sqliteTable(
+  'reviews',
+  {
+    id: text('id').primaryKey(),
+    orderId: text('order_id').notNull(),
+    reviewerId: text('reviewer_id').notNull(),
+    revieweeType: text('reviewee_type', { enum: ['vendor', 'delivery_agent'] }).notNull(),
+    revieweeId: text('reviewee_id').notNull(),
+    rating: text('rating', { enum: ['positive', 'negative'] }).notNull(),
+    comment: text('comment'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  },
+  (t) => [uniqueIndex('reviews_order_type_idx').on(t.orderId, t.revieweeType), index('reviews_reviewee_idx').on(t.revieweeType, t.revieweeId)],
+);
 
 export const errandRequests = sqliteTable('errand_requests', {
   id: text('id').primaryKey(),
@@ -484,3 +489,16 @@ export const carts = sqliteTable('carts', {
   items: text('items').notNull().default('[]'), // JSON list of cart lines
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
+
+/** Phones signed in to the Closebuy app that can receive push notifications (Expo push tokens). */
+export const pushTokens = sqliteTable(
+  'push_tokens',
+  {
+    token: text('token').primaryKey(),
+    userId: text('user_id').notNull(),
+    platform: text('platform', { enum: ['ios', 'android'] }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('push_tokens_user_idx').on(t.userId)],
+);

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Bell, Bike, Briefcase, ChevronRight, Compass, FileText, LogOut, Package, PlusCircle, Shield, ShieldCheck, Store, Trash2, UserCog } from 'lucide-react-native';
+import { BarChart3, Bell, Bike, Briefcase, ChevronRight, Compass, FileText, LogOut, Package, PlusCircle, Shield, ShieldCheck, Store, Trash2, UserCog } from 'lucide-react-native';
 import { Alert, Platform, View } from 'react-native';
 import { replayTour } from '@/components/QuickTour';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -34,7 +34,13 @@ export default function Account() {
         <Card style={{ marginTop: 18 }}>
           <Txt weight="700" muted size={12} style={{ marginBottom: 2 }}>YOUR WORK</Txt>
           {has('vendor') ? <ListItem icon={icon(Store)} title="My store" detail="Orders, products and stock" onPress={() => router.push('/vendor')} right={chev} /> : null}
-          {has('branch') ? <ListItem icon={icon(Store)} title="Branch orders" detail="Orders for your branch" onPress={() => router.push('/vendor/orders?as=branch')} right={chev} /> : null}
+          {has('branch') ? (
+            <>
+              <ListItem icon={icon(Store)} title="Branch orders" detail="Orders for your branch" onPress={() => router.push('/vendor/orders?as=branch')} right={chev} />
+              {!has('vendor') ? <ListItem icon={icon(Package)} title="Branch products" detail="Products, stock and prices" onPress={() => router.push('/vendor/products')} right={chev} /> : null}
+              <ListItem icon={icon(BarChart3)} title="Branch sales" detail="Orders and revenue, last 30 days" onPress={() => router.push('/vendor/sales?as=branch')} right={chev} />
+            </>
+          ) : null}
           {has('provider') ? <ListItem icon={icon(Briefcase)} title="My service business" detail="Bookings, services and hours" onPress={() => router.push('/pro')} right={chev} /> : null}
           {has('delivery_agent') ? <ListItem icon={icon(Bike)} title="Deliveries" detail="Jobs near you and errands" onPress={() => router.push('/agent')} right={chev} /> : null}
           {has('admin') ? <ListItem icon={icon(Shield)} title="Admin" detail="Run Closebuy" onPress={() => router.push('/admin')} right={chev} /> : null}

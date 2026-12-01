@@ -4,7 +4,9 @@ import { Clock, MapPin, Phone } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { ProductCard, RegisteredBadge, useGridWidth } from '@/components/cards';
-import { Chip, Empty, ErrorNote, H1, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
+import { ReviewList, ReviewScore, type ReviewItem, type ReviewSummary } from '@/components/Reviews';
+import { Card, Chip, Empty, ErrorNote, H1, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
+import { useGet } from '@/lib/query';
 import { useShop } from '@/lib/shop';
 import { useColors } from '@/lib/side';
 
@@ -15,6 +17,7 @@ export default function StoreScreen() {
   const w = useGridWidth();
   const [branch, setBranch] = useState<string>('all');
   const v = q.data?.vendor;
+  const reviews = useGet<{ summary: ReviewSummary; reviews: ReviewItem[] }>(['shop-reviews', id], `/api/vendors/${id}/reviews?limit=10`);
   const products = useMemo(() => (q.data?.products ?? []).filter((p) => branch === 'all' || (branch === 'main' ? !p.branchId : p.branchId === branch)), [q.data, branch]);
   return (
     <Screen side="shop" edges={[]} padded={false} refreshing={q.isRefetching} onRefresh={q.refetch}>
@@ -32,6 +35,7 @@ export default function StoreScreen() {
               {v.status ? <Pill label={v.status} tone={v.status === 'Open' ? 'good' : 'warn'} /> : null}
             </Row>
             {v.registered ? <RegisteredBadge /> : null}
+            <ReviewScore summary={reviews.data?.summary} />
             <Row gap={6}><MapPin size={14} color={c.muted} /><Txt side="shop" size={14} muted style={{ flex: 1 }}>{v.streetAddress}, {v.city}</Txt></Row>
             {v.operatingHours ? <Row gap={6}><Clock size={14} color={c.muted} /><Txt side="shop" size={14} muted>{v.operatingHours}</Txt></Row> : null}
             {v.phone ? (
@@ -53,6 +57,12 @@ export default function StoreScreen() {
             {products.map((p) => <ProductCard key={p.id} p={p} width={w} />)}
           </Row>
           {!products.length ? <Empty title="No products here yet" /> : null}
+          {reviews.data?.reviews.some((r) => r.comment) ? (
+            <View style={{ padding: 16 }}>
+              <Txt side="shop" weight="800" size={17} style={{ marginBottom: 6 }}>What customers say</Txt>
+              <Card side="shop"><ReviewList reviews={reviews.data.reviews} /></Card>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </Screen>

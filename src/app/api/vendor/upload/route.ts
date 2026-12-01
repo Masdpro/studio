@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { randomUUID } from 'crypto';
 import { authOptions } from '@/lib/auth';
-import { userHasRole } from '@/lib/roles';
+import { getBranchForUser, userHasRole } from '@/lib/roles';
 import { MAX_UPLOAD_BYTES, UPLOAD_URL_PREFIX, detectImageExtension, CONTENT_TYPES } from '@/lib/uploads';
 import { saveFile } from '@/lib/storage';
 
@@ -11,7 +11,8 @@ const REG_UPLOADS = new Map<string, number[]>();
 /** A vendor uploads their storefront photo (multipart field "file"); returns the URL to save on their profile. */
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
-  const isVendor = !!session?.user?.id && userHasRole(session.user.id, 'vendor');
+  // Shops and branch logins upload freely; anyone else is someone still registering.
+  const isVendor = !!session?.user?.id && (userHasRole(session.user.id, 'vendor') || !!getBranchForUser(session.user.id));
   if (!isVendor) {
     // Someone still registering (no vendor profile yet) may upload a few photos; limited per IP to curb abuse.
     const ip = (request.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim();

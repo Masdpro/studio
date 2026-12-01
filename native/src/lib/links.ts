@@ -10,7 +10,14 @@ export function appRouteFor(link?: string): string | null {
   if (path.startsWith('/wallet')) return '/wallet';
   if (path.startsWith('/errands')) return '/errands';
   if (path.startsWith('/account/verification')) return '/verification';
-  if (path.startsWith('/vendor/orders') || path.startsWith('/vendor/dashboard')) return '/vendor';
+  if ((x = m(/^\/vendor\/dashboard\/products\/?\?.*filter=(\w+)/))) return `/vendor/products?filter=${x[1]}`;
+  if (path.startsWith('/vendor/dashboard/products')) return '/vendor/products';
+  if (path.startsWith('/vendor/orders')) return '/vendor/orders';
+  if (/^\/vendor\/dashboard\/?\?.*tab=reviews/.test(path)) return '/vendor/reviews';
+  if (path.startsWith('/vendor/dashboard')) return '/vendor';
+  if (path.startsWith('/branch/orders')) return '/vendor/orders?as=branch';
+  if (path.startsWith('/branch/products')) return '/vendor/products';
+  if (path.startsWith('/branch')) return '/vendor/sales?as=branch';
   if (path.startsWith('/provider')) return '/pro';
   if (path.startsWith('/delivery-agent')) return '/agent';
   if (path.startsWith('/admin')) return '/admin';
