@@ -75,7 +75,11 @@
       "typedRoutes": false
     },
     "extra": {
-      "apiUrl": "https://cbuyapp.com"
-    }
+      "apiUrl": "https://cbuyapp.com",
+      "eas": {
+        "projectId": "3ea93e82-25a0-4c9b-b6aa-855ebf600c1c"
+      }
+    },
+    "owner": "cbuy"
   }
 }
