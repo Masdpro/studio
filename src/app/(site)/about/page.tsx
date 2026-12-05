@@ -26,7 +26,7 @@ export default function AboutPage() {
       </p>
       <h2>Get in touch</h2>
       <p>
-        We&apos;re based at {SITE.address.join(', ')}. Reach us at <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a> or{' '}
+        {SITE.name} is a product of {SITE.company}. We&apos;re based at {SITE.address.join(', ')}. Reach us at <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a> or{' '}
         <a href={SITE.phoneHref}>{SITE.phone}</a>, or <Link href={START_PATH}>start shopping</Link> now.
       </p>
     </LegalPage>

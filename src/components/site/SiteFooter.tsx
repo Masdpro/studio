@@ -45,7 +45,7 @@ export function SiteFooter() {
 
       <div className="relative border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-xs text-white/50 sm:flex-row sm:justify-between sm:px-6">
-          <span>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} {SITE.name}, a product of {SITE.company}. All rights reserved.</span>
           <span>Payments are processed securely by Paystack.</span>
         </div>
       </div>

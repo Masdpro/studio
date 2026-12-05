@@ -10,7 +10,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service" updated={SITE.policiesUpdated} intro={`These terms apply when you use ${SITE.name} (${SITE.url}) as a shopper, vendor or delivery agent. By creating an account or placing an order, you agree to them.`}>
       <h2>1. What Closebuy is</h2>
       <p>
-        Closebuy is an online marketplace. We provide the platform that lets shoppers buy from independent vendors and arrange delivery through independent delivery agents. Unless we say
+        Closebuy is an online marketplace owned and operated by {SITE.company}, a company registered in Nigeria (&quot;Closebuy&quot;, &quot;we&quot;, &quot;us&quot;). We provide the platform that lets shoppers buy from independent vendors and arrange delivery through independent delivery agents. Unless we say
         otherwise, the vendor is the seller of the goods and is responsible for them, and the delivery agent is responsible for the delivery they accept.
       </p>
 

@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       intro={`This policy explains what personal data ${SITE.name} collects, why we collect it, who we share it with and the choices you have. We process personal data in line with the Nigeria Data Protection Act 2023.`}
     >
       <h2>1. Who we are</h2>
-      <p>{SITE.name} operates the marketplace at {SITE.url}. Contact us about privacy at <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a> or {SITE.address.join(', ')}.</p>
+      <p>{SITE.name} is owned and operated by {SITE.company}, a company registered in Nigeria, which is the data controller for the marketplace at {SITE.url}. Contact us about privacy at <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a> or {SITE.address.join(', ')}.</p>
 
       <h2>2. Data we collect</h2>
       <ul>
