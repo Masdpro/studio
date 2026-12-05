@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { Check, Crosshair, MapPin, Search } from 'lucide-react-native';
+import { Check, Crosshair, MapPin } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -32,15 +32,11 @@ map.on('click',function(e){send(e.latlng);});
 
 type Place = { address: string; street?: string; area?: string; city?: string; state?: string };
 
-/** The place under the pin as a shop street address + city (same rules as the website). */
+/** The place under the pin as a shop street address + city (same rules as the website): only when the map has a street there. */
 function shopAddressFromPlace(p: Place): { streetAddress: string; city: string } | null {
+  if (!p.street) return null;
   const city = p.city || p.state || '';
-  const streetAddress = [p.street, p.area !== city ? p.area : undefined].filter(Boolean).join(', ');
-  if (!p.street && !streetAddress) {
-    const rest = p.address.split(',').map((x) => x.trim()).filter((x) => x && x !== city && x !== p.state && !/^\d{5,6}$/.test(x));
-    return rest.length < 2 ? null : { streetAddress: rest.join(', '), city };
-  }
-  return streetAddress ? { streetAddress, city } : null;
+  return { streetAddress: [p.street, p.area && p.area !== city ? p.area : undefined].filter(Boolean).join(', '), city };
 }
 const norm = (x: string) => x.toLowerCase().replace(/\bstreet\b/g, 'st').replace(/\broad\b/g, 'rd').replace(/\bavenue\b/g, 'ave').replace(/[^a-z0-9]/g, '');
 
@@ -66,7 +62,7 @@ export function ShopPinField({
 }) {
   const c = useColors('shop');
   const web = useRef<WebView>(null);
-  const [busy, setBusy] = useState<'gps' | 'address' | null>(null);
+  const [busy, setBusy] = useState<'gps' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   // Who placed the pin. One that was already saved counts as the owner's.
@@ -92,7 +88,7 @@ export function ShopPinField({
     };
   }, [value?.lat, value?.lng]);
   useEffect(() => {
-    if (ready) web.current?.injectJavaScript(`window.setLabel && window.setLabel(${JSON.stringify(place?.address ?? '')}); true;`);
+    if (ready) web.current?.injectJavaScript(`window.setLabel && window.setLabel(${JSON.stringify(place ? place.street || place.address.split(',').slice(0, 2).join(',') : '')}); true;`);
   }, [ready, place, value?.lat, value?.lng]);
   const fromPin = place ? shopAddressFromPlace(place) : null;
   const pinMatchesForm = !!fromPin && !!address && norm([fromPin.streetAddress, fromPin.city].filter(Boolean).join(', ')) === norm(address);
@@ -137,25 +133,11 @@ export function ShopPinField({
     setBusy('gps');
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return setNote('Location is off for Closebuy. Find your address or tap the map instead.');
+      if (!perm.granted) return setNote('Location is off for Closebuy. Drag the pin or tap the map instead.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       set({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'manual', true);
     } catch {
-      setNote("We couldn't get your location. Find your address or tap the map instead.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const findAddress = async () => {
-    if (!address.trim()) return setNote('Fill in your address and city first.');
-    setBusy('address');
-    lookup.current++; // cancel any automatic lookup in flight
-    try {
-      const r = await api<{ latitude: number; longitude: number }>(`/api/geocode/forward?address=${encodeURIComponent(address)}`);
-      set({ lat: r.latitude, lng: r.longitude }, 'auto', true);
-    } catch {
-      setNote("We couldn't find that address on the map. Tap the map where your shop is instead.");
+      setNote("We couldn't get your location. Drag the pin or tap the map instead.");
     } finally {
       setBusy(null);
     }
@@ -164,11 +146,8 @@ export function ShopPinField({
   return (
     <View style={{ marginBottom: 16 }}>
       <Row gap={6}><MapPin color={c.primary} size={16} /><Txt side="shop" size={13} weight="600">Shop pin</Txt></Row>
-      <Txt side="shop" size={12} muted style={{ marginTop: 2, marginBottom: 8 }}>Buyers near you see you first, delivery is priced from here, and pickup customers get directions to this spot.</Txt>
-      <Row gap={8} style={{ marginBottom: 8 }}>
-        <Button side="shop" small kind="secondary" title="I'm at my shop now" icon={<Crosshair color={c.text} size={14} />} onPress={useHere} loading={busy === 'gps'} disabled={!!busy} style={{ flex: 1 }} />
-        <Button side="shop" small kind="secondary" title="Move to my address" icon={<Search color={c.text} size={14} />} onPress={findAddress} loading={busy === 'address'} disabled={!!busy} style={{ flex: 1 }} />
-      </Row>
+      <Txt side="shop" size={12} muted style={{ marginTop: 2, marginBottom: 8 }}>Placed from your street address. Drag it or tap the map to put it exactly on your shop.</Txt>
+      <Button side="shop" small kind="secondary" title="I'm at my shop now" icon={<Crosshair color={c.text} size={14} />} onPress={useHere} loading={busy === 'gps'} disabled={!!busy} style={{ marginBottom: 8 }} />
       <View style={{ height: 220, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: c.border }}>
         <WebView
           ref={web as never}
@@ -191,9 +170,12 @@ export function ShopPinField({
         <View style={{ marginTop: 8, padding: 10, borderRadius: radius.sm, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, gap: 8 }}>
           <Row gap={6} style={{ alignItems: 'flex-start' }}>
             <MapPin color={c.primary} size={14} style={{ marginTop: 2 }} />
-            <Txt side="shop" size={13} style={{ flex: 1 }} muted={!place}>
-              {place ? `Pin is at ${place.address}` : 'Finding the address at the pin…'}
-            </Txt>
+            <View style={{ flex: 1 }}>
+              <Txt side="shop" size={11} muted>Your pin is at</Txt>
+              <Txt side="shop" size={14} weight={place ? '600' : '400'} muted={!place}>
+                {place ? place.address : 'Finding the address…'}
+              </Txt>
+            </View>
           </Row>
           {onUseAddress && fromPin ? (
             pinMatchesForm ? (

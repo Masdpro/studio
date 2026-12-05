@@ -1,6 +1,6 @@
 import { ROAD_FACTOR, deliveryFeeForKm, distanceKm, type LatLng } from '@/lib/delivery-fee';
 
-/** Shops within this distance count as "near you" (straight line). */
+/** Shops within this distance get a "Near you" badge on their products (straight line). */
 export const NEAR_KM = 3;
 
 type Pinned = { latitude?: number | null; longitude?: number | null };

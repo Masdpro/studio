@@ -83,6 +83,19 @@ type GeocodeResult = {
   address_components?: { long_name: string; types: string[] }[];
 };
 
+/**
+ * Drops what people don't write in an address: a Google plus code ("CXR3+52R"), the postcode and
+ * ", Nigeria". "CXR3+52R, Akobo, Ibadan 200132, Oyo, Nigeria" → "Akobo, Ibadan, Oyo".
+ */
+export function tidyAddress(a: string): string {
+  return a
+    .replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\s*,?\s*/i, '')
+    .replace(/\s+\d{6}\b/g, '')
+    .replace(/,\s*Nigeria$/i, '')
+    .replace(/\s*,\s*,/g, ',')
+    .trim();
+}
+
 /** A place as a whole line plus the pieces a shop address form needs. */
 export type PlaceParts = { address: string; street?: string; area?: string; city?: string; state?: string };
 
@@ -111,7 +124,7 @@ export async function googleReverse(pos: LatLng): Promise<PlaceParts | null> {
   const part = (...types: string[]) => hit.address_components?.find((c) => types.some((t) => c.types.includes(t)))?.long_name;
   const street = [part('street_number'), part('route')].filter(Boolean).join(' ') || part('premise');
   return {
-    address: hit.formatted_address.replace(/, Nigeria$/, ''),
+    address: tidyAddress(hit.formatted_address),
     street: street || undefined,
     area: part('sublocality_level_1', 'sublocality', 'neighborhood'),
     city: part('locality', 'administrative_area_level_2'),

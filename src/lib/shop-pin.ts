@@ -27,18 +27,13 @@ export type PinPlace = { address: string; street?: string; area?: string; city?:
 
 /**
  * Turns the place under a pin into a shop's street address and city, e.g.
- * "29 Lawani Street, Yaba" + "Lagos". Null when the map only knows the town.
+ * "29 Lawani Street, Yaba" + "Lagos". Null when the map has no street there: then what the
+ * owner typed is more precise than anything we could fill in.
  */
 export function shopAddressFromPlace(p: PinPlace): { streetAddress: string; city: string } | null {
+  if (!p.street) return null;
   const city = p.city || p.state || '';
-  const streetAddress = [p.street, p.area !== city ? p.area : undefined].filter(Boolean).join(', ');
-  if (!p.street && !streetAddress) {
-    // No street: use the whole line minus the city/state at the end.
-    const rest = p.address.split(',').map((s) => s.trim()).filter((s) => s && s !== city && s !== p.state && !/^\d{5,6}$/.test(s));
-    if (rest.length < 2) return null;
-    return { streetAddress: rest.join(', '), city };
-  }
-  return streetAddress ? { streetAddress, city } : null;
+  return { streetAddress: [p.street, p.area && p.area !== city ? p.area : undefined].filter(Boolean).join(', '), city };
 }
 
 /** Loosely the same address? (case, punctuation and "Street"/"St" don't matter) */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tidyAddress } from '@/lib/google-maps';
 import { sameAddress, shopAddressFromPlace } from '@/lib/shop-pin';
 
 describe('using the pin’s address as the shop address', () => {
@@ -11,9 +12,13 @@ describe('using the pin’s address as the shop address', () => {
     expect(shopAddressFromPlace({ address: 'Allen Ave, Ikeja', street: 'Allen Ave', area: 'Ikeja', city: 'Ikeja' })).toEqual({ streetAddress: 'Allen Ave', city: 'Ikeja' });
   });
 
-  it('falls back to the whole line when there is no street, and gives up on a bare town', () => {
-    expect(shopAddressFromPlace({ address: 'Onike, Yaba, Lagos', city: 'Lagos' })).toEqual({ streetAddress: 'Onike, Yaba', city: 'Lagos' });
-    expect(shopAddressFromPlace({ address: 'Ibadan, Oyo', city: 'Ibadan', state: 'Oyo' })).toBeNull();
+  it('offers nothing when the map has no street at the pin', () => {
+    expect(shopAddressFromPlace({ address: 'Akobo, Ibadan, Oyo', area: 'Akobo', city: 'Ibadan', state: 'Oyo' })).toBeNull();
+  });
+
+  it('drops plus codes, postcodes and the country from map addresses', () => {
+    expect(tidyAddress('CXR3+52R, Akobo, Ibadan 200132, Oyo, Nigeria')).toBe('Akobo, Ibadan, Oyo');
+    expect(tidyAddress('3 Herbert Macaulay Way, Yaba, Lagos 101245, Lagos')).toBe('3 Herbert Macaulay Way, Yaba, Lagos, Lagos');
   });
 
   it('treats Street/St and punctuation as the same address', () => {

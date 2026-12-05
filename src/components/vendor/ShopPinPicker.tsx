@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Check, Crosshair, Loader2, MapPin, Search } from 'lucide-react';
+import { Check, Crosshair, Loader2, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { inNigeria, sameAddress, shopAddressFromPlace, type PinPlace } from '@/lib/shop-pin';
 import type { Pin } from './ShopPinMap';
@@ -37,7 +37,7 @@ export function ShopPinPicker({
   /** Offered as "Use as shop address": fills the form's street address and city from the pin. */
   onUseAddress?: (a: { streetAddress: string; city: string }) => void;
 }) {
-  const [busy, setBusy] = useState<'gps' | 'address' | null>(null);
+  const [busy, setBusy] = useState<'gps' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // Who placed the current pin. A pin that was already saved counts as the owner's.
   const [source, setSource] = useState<'auto' | 'manual' | null>(value ? 'manual' : null);
@@ -106,7 +106,7 @@ export function ShopPinPicker({
 
   const useHere = () => {
     if (!navigator.geolocation) {
-      setNote("This browser can't share its location. Find your address or tap the map instead.");
+      setNote("This browser can't share its location. Drag the pin or tap the map instead.");
       return;
     }
     setBusy('gps');
@@ -117,59 +117,52 @@ export function ShopPinPicker({
       },
       () => {
         setBusy(null);
-        setNote('Location is off for this site. Find your address or tap the map instead.');
+        setNote('Location is off for this site. Drag the pin or tap the map instead.');
       },
       { enableHighAccuracy: true, timeout: 15000 },
     );
   };
 
-  const findAddress = async () => {
-    if (!address?.trim()) {
-      setNote('Fill in your street address and city first.');
-      return;
-    }
-    setBusy('address');
-    lookup.current++; // cancel any automatic lookup in flight
-    try {
-      const p = await geocode(address);
-      // Asked for on purpose, so later address edits follow it again.
-      if (p) set(p, 'auto', true);
-      else setNote("We couldn't find that address on the map. Tap the map where your shop is instead.");
-    } catch {
-      setNote("We couldn't reach the map. Try again, or tap the map.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  // Short label for on the map itself (the full address is in the card below it).
+  const shortLabel = place ? place.street || place.address.split(',').slice(0, 2).join(',') : undefined;
 
   return (
-    <div id="shop-pin" className="scroll-mt-24 space-y-2">
+    <div id="shop-pin" className="scroll-mt-24 space-y-3">
       <div>
         <p className="flex items-center gap-1.5 text-sm font-medium"><MapPin className="h-4 w-4 text-primary" /> Shop pin</p>
-        <p className="text-xs text-muted-foreground">Buyers near you see you first, delivery is priced from here, and pickup customers get directions to this spot.</p>
+        <p className="text-xs text-muted-foreground">Placed from your street address. Drag it or tap the map to put it exactly on your shop.</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={useHere} disabled={!!busy}>
-          {busy === 'gps' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Crosshair className="mr-1.5 h-4 w-4" />} I&apos;m at my shop now
+      <div className="relative h-64 overflow-hidden rounded-xl border sm:h-72">
+        <ShopPinMap pin={value} onChange={(p) => set(p)} focus={focus} label={shortLabel} />
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={useHere}
+          disabled={!!busy}
+          className="absolute right-3 top-3 z-[500] h-9 rounded-full bg-background/95 px-3 shadow-md hover:bg-background"
+        >
+          {busy === 'gps' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Crosshair className="mr-1.5 h-4 w-4" />} I&apos;m at my shop
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={findAddress} disabled={!!busy}>
-          {busy === 'address' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Search className="mr-1.5 h-4 w-4" />} Move pin to my address
-        </Button>
-      </div>
-      <div className="h-64 overflow-hidden rounded-lg border">
-        <ShopPinMap pin={value} onChange={(p) => set(p)} focus={focus} label={place?.address} />
       </div>
       {value && (place || placeBusy) ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm" aria-live="polite">
-          <MapPin className="h-4 w-4 shrink-0 text-primary" />
-          <span className="min-w-0 flex-1">
-            {placeBusy && !place ? <span className="text-muted-foreground">Finding the address at the pin…</span> : <>Pin is at <span className="font-medium">{place?.address}</span></>}
-          </span>
+        <div className="space-y-3 rounded-xl border bg-card p-3" aria-live="polite">
+          <div className="flex items-start gap-2.5">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">Your pin is at</p>
+              {placeBusy && !place ? (
+                <p className="text-sm text-muted-foreground">Finding the address…</p>
+              ) : (
+                <p className="break-words text-sm font-medium leading-snug">{place?.address}</p>
+              )}
+            </div>
+          </div>
           {onUseAddress && fromPin ? (
             pinMatchesForm ? (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-3.5 w-3.5" /> Shop address</span>
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="h-3.5 w-3.5" /> This is your shop address</p>
             ) : (
-              <Button type="button" size="sm" variant="secondary" onClick={useAddress}>Use as shop address</Button>
+              <Button type="button" size="sm" onClick={useAddress} className="w-full sm:w-auto">Use as shop address</Button>
             )
           ) : null}
         </div>
@@ -178,10 +171,10 @@ export function ShopPinPicker({
         {error ??
           note ??
           (!value
-            ? 'Your pin is placed from your street address. You can also tap the map where your shop is.'
+            ? 'Type your street address above and the pin will drop on it, or tap the map where your shop is.'
             : source === 'auto'
-              ? 'Pin placed from your address. Check it sits on your shop, and drag it if not.'
-              : 'Pin set. Drag it or tap the map to fine-tune.')}
+              ? 'Check the pin sits on your shop, and drag it if not.'
+              : null)}
       </p>
     </div>
   );

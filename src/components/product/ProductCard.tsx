@@ -15,7 +15,7 @@ import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import { ProductOptionsPicker, hasOptions, selectionComplete, stockForSelection, type ProductSelection } from '@/components/product/ProductOptionsPicker';
 import { setBranchChoice } from '@/lib/branch-choice';
-import { FAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/shop-distance';
+import { FAR_KM, NEAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/shop-distance';
 
 interface ProductCardProps {
   product: Product;
@@ -137,6 +137,11 @@ export function ProductCard({
         {(soldOut || lowStock) && (
           <span className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-xs font-semibold shadow ${soldOut ? 'bg-neutral-900/85 text-white' : 'bg-amber-500 text-white'}`}>
             {soldOut ? 'Sold out' : `Only ${product.stock} left`}
+          </span>
+        )}
+        {distanceKm != null && distanceKm <= NEAR_KM && (
+          <span className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow sm:text-xs">
+            <MapPin className="h-3 w-3" /> Near you
           </span>
         )}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2.5 pb-2 pt-10 text-white sm:px-3 sm:pb-2.5">
