@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +36,35 @@ export function SearchWithFilters({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Drag the handle down to close the sheet (tapping outside it also closes it).
+  const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const moveSheet = (dy: number, animate: boolean) => {
+    const el = sheet.current;
+    if (!el) return;
+    el.style.transition = animate ? 'transform 200ms ease-out' : 'none';
+    el.style.transform = dy ? `translateY(${dy}px)` : '';
+  };
+  const onDragStart = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y: e.clientY, t: Date.now(), dy: 0 };
+  };
+  const onDragMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    drag.current.dy = Math.max(0, e.clientY - drag.current.y);
+    moveSheet(drag.current.dy, false);
+  };
+  const onDragEnd = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const height = sheet.current?.offsetHeight ?? 400;
+    const fast = d.dy / Math.max(1, Date.now() - d.t) > 0.5; // a quick flick down
+    if (d.dy > Math.min(120, height / 3) || (fast && d.dy > 30)) {
+      moveSheet(0, false);
+      setOpen(false);
+    } else moveSheet(0, true);
+  };
   return (
     <div className={cn('mb-8', className)}>
       <div className="relative">
@@ -77,12 +106,23 @@ export function SearchWithFilters({
       <Sheet open={open} onOpenChange={setOpen}>
         {/* Don't jump into the first filter: that would pop its list open before the person picks anything. */}
         <SheetContent
+          ref={sheet}
           side="bottom"
+          hideClose
           onOpenAutoFocus={(e) => e.preventDefault()}
           className="mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col gap-0 rounded-t-[1.75rem] p-0 pb-[env(safe-area-inset-bottom)]"
         >
-          <div aria-hidden className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-muted-foreground/25" />
-          <div className="flex shrink-0 items-center gap-3 px-5 pb-3 pr-14 pt-3">
+          <div
+            aria-hidden
+            onPointerDown={onDragStart}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            className="flex shrink-0 cursor-grab touch-none justify-center py-3 active:cursor-grabbing"
+          >
+            <div className="h-1.5 w-10 rounded-full bg-muted-foreground/30" />
+          </div>
+          <div className="flex shrink-0 items-center gap-3 px-5 pb-3 pt-2">
             <SheetTitle className="text-lg font-bold">Filters</SheetTitle>
             <SheetDescription className="sr-only">Narrow down what you see.</SheetDescription>
             {activeCount > 0 && (

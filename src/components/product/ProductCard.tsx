@@ -141,7 +141,7 @@ export function ProductCard({
         )}
         {distanceKm != null && distanceKm <= NEAR_KM && (
           <span className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow sm:text-xs">
-            <MapPin className="h-3 w-3" /> Near you
+            <MapPin className="h-3 w-3" /> Nearby
           </span>
         )}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2.5 pb-2 pt-10 text-white sm:px-3 sm:pb-2.5">

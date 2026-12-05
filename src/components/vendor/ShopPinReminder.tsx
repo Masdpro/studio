@@ -4,7 +4,7 @@ import { MapPin } from 'lucide-react';
 
 /**
  * Shown to vendors who haven't dropped their shop pin yet. Without it, buyers can't see how near
- * the shop is and it can't appear in "Near you"; delivery is charged at the standard rate.
+ * the shop is and it can't show as "Nearby"; delivery is charged at the standard rate.
  */
 export function ShopPinReminder({ onOpen }: { onOpen?: () => void }) {
   return (
