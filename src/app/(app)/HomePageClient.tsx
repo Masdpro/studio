@@ -35,8 +35,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseHomeView, type HomeView } from '@/components/layout/HomeViewTabs';
-import { SearchWithFilters, FilterField, ChipChoice } from '@/components/home/SearchWithFilters';
-import { FitChips } from '@/components/home/FitChips';
+import { SearchWithFilters, FilterField } from '@/components/home/SearchWithFilters';
 import { MarketCard } from '@/components/market/MarketCard';
 // Data now comes from the database (via src/lib/services) and is fetched
 // server-side in page.tsx, then handed to this client component as props.
@@ -105,9 +104,6 @@ export default function HomePageClient({
     // A search from the landing page (?q=) wins over the one remembered from earlier.
     if (storedSearchTerm !== null && !searchParams.get('q')) setSearchTerm(storedSearchTerm);
 
-    const storedSelectedCategory = sessionStorage.getItem(SESSION_STORAGE_KEYS.selectedCategory);
-    if (storedSelectedCategory) setSelectedCategory(storedSelectedCategory);
-
     const storedSelectedVendorId = sessionStorage.getItem(SESSION_STORAGE_KEYS.selectedVendorId);
     if (storedSelectedVendorId) setSelectedVendorId(storedSelectedVendorId);
 
@@ -170,22 +166,6 @@ export default function HomePageClient({
     selectedLocationRef.current = selectedLocation;
   }, [selectedLocation]);
 
-
-  // Quick filters: most-ordered categories first (refreshed on load); unordered ones follow alphabetically.
-  const [popularCategories, setPopularCategories] = useState<string[]>([]);
-  useEffect(() => {
-    fetch('/api/categories/popular')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.categories) setPopularCategories(d.categories); })
-      .catch(() => {});
-  }, []);
-  const categories = useMemo(() => {
-    const unique = Array.from(
-      new Set(sampleProducts.map(p => p.category).filter(Boolean as any as (value: string | undefined) => value is string))
-    ).sort();
-    const rank = (c: string) => { const i = popularCategories.indexOf(c); return i === -1 ? Infinity : i; };
-    return ['All', ...unique.sort((a, b) => rank(a) - rank(b))];
-  }, [sampleProducts, popularCategories]);
 
   const branchesByVendor = useMemo(() => {
     const m = new Map<string, VendorBranch[]>();
@@ -520,8 +500,7 @@ export default function HomePageClient({
   const setView = (v: HomeView) => router.replace(v === 'markets' ? '/shop?view=markets' : '/shop', { scroll: false });
   const activeFilterCount =
     (selectedLocation !== ALL_LOCATIONS_VALUE ? 1 : 0) +
-    (selectedVendorId !== 'All' && activeView !== 'markets' ? 1 : 0) +
-    (selectedCategory !== 'All' ? 1 : 0);
+    (selectedVendorId !== 'All' && activeView !== 'markets' ? 1 : 0);
   const clearFilters = () => {
     handleLocationChange(ALL_LOCATIONS_VALUE);
     setSelectedVendorId('All');
@@ -666,10 +645,6 @@ export default function HomePageClient({
                 </Popover>
               </div>
             </div>
-
-            <div>
-              <FitChips items={categories} selected={selectedCategory} onSelect={setSelectedCategory} />
-            </div>
           </div>
 
           {/* Phones and small tablets: one search box; the filter button inside it opens the other filters in a pop-up. */}
@@ -729,11 +704,6 @@ export default function HomePageClient({
                 </SelectContent>
               </Select>
             </FilterField>
-            {categories.length > 1 && (
-              <FilterField icon={<ShoppingBag className="h-4 w-4 text-primary" />} title="Category">
-                <ChipChoice items={categories} selected={selectedCategory} onSelect={setSelectedCategory} />
-              </FilterField>
-            )}
           </SearchWithFilters>
 
           <TabsContent value="products" className="mt-0 outline-none space-y-12">

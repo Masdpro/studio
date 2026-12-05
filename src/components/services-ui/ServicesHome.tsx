@@ -3,18 +3,17 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarCheck, CalendarClock, ChevronDown, Clock, Images, MapPin, Search, Sparkles, Users, UserRound } from 'lucide-react';
+import { CalendarCheck, CalendarClock, ChevronDown, Clock, Images, MapPin, Search, Sparkles, Users, UserRound, X } from 'lucide-react';
 import { Card, CardContent, CardFooter, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SearchWithFilters, FilterField, ChipChoice } from '@/components/home/SearchWithFilters';
-import { FitChips } from '@/components/home/FitChips';
+import { SearchWithFilters, FilterField } from '@/components/home/SearchWithFilters';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DealsScroller } from '@/components/home/DealsScroller';
 import { cn } from '@/lib/utils';
 import { durationLabel, naira } from '@/lib/booking-time';
-import { SERVICE_CATEGORIES, categoryLabel, isServiceCategory } from '@/lib/service-categories';
+import { categoryLabel, isServiceCategory } from '@/lib/service-categories';
 import { categoryIcon, coverStyle, ProviderCard, type PublicProvider, type PublicService } from './parts';
 import { BookDialog } from './BookDialog';
 import { PortfolioViewer } from './PortfolioViewer';
@@ -48,7 +47,6 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
 
   const areas = useMemo(() => [ALL, ...Array.from(new Set(all.map((p) => p.area))).sort()], [all]);
   // Only the kinds of service someone actually offers.
-  const categories = useMemo(() => [ALL, ...SERVICE_CATEGORIES.filter((c) => all.some((p) => p.category === c.id)).map((c) => c.label)], [all]);
   const words = useMemo(() => search.toLowerCase().split(/\s+/).filter(Boolean), [search]);
 
   const providers = useMemo(() => all.filter((p) => {
@@ -123,7 +121,6 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
               </Popover>
             </div>
           </div>
-          {categories.length > 2 && <FitChips items={categories} selected={category} onSelect={setCategory} />}
         </div>
 
         {/* Phones and small tablets: one search box; the filter button inside it opens the other filters in a pop-up. */}
@@ -133,7 +130,7 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
           onChange={setSearch}
           label="Search services and professionals"
           placeholder="Search services…"
-          activeCount={(area !== ALL ? 1 : 0) + (provider !== ALL ? 1 : 0) + (category !== ALL ? 1 : 0)}
+          activeCount={(area !== ALL ? 1 : 0) + (provider !== ALL ? 1 : 0)}
           onClear={() => { setArea(ALL); setProvider(ALL); setCategory(ALL); }}
           resultLabel={view === 'services' ? `Show ${listings.length} service${listings.length === 1 ? '' : 's'}` : `Show ${providers.length} professional${providers.length === 1 ? '' : 's'}`}
         >
@@ -154,12 +151,21 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
               </SelectContent>
             </Select>
           </FilterField>
-          {categories.length > 2 && (
-            <FilterField icon={<Sparkles className="h-4 w-4 text-primary" />} title="Category">
-              <ChipChoice items={categories} selected={category} onSelect={setCategory} />
-            </FilterField>
-          )}
         </SearchWithFilters>
+        {/* A link can open one kind of service (?category=beauty); show it so it can be cleared. */}
+        {category !== ALL && (
+          <div className="-mt-5 mb-6 flex">
+            <button
+              type="button"
+              onClick={() => setCategory(ALL)}
+              className="flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/25"
+            >
+              {category}
+              <X className="h-3.5 w-3.5" aria-hidden />
+              <span className="sr-only">Show all services</span>
+            </button>
+          </div>
+        )}
 
         {view === 'services' ? (
           <div className="space-y-12">

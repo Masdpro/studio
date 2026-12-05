@@ -15,7 +15,7 @@ import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import { ProductOptionsPicker, hasOptions, selectionComplete, stockForSelection, type ProductSelection } from '@/components/product/ProductOptionsPicker';
 import { setBranchChoice } from '@/lib/branch-choice';
-import { FAR_KM, NEAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/shop-distance';
+import { NEAR_KM, formatDistance } from '@/lib/shop-distance';
 
 interface ProductCardProps {
   product: Product;
@@ -162,7 +162,6 @@ export function ProductCard({
                 <MapPin className="h-3 w-3 shrink-0" />
                 <span className="truncate">{formatDistance(distanceKm)} away</span>
               </p>
-              {distanceKm <= FAR_KM && <p className="truncate pl-[18px]">₦{deliveryFeeFrom(distanceKm).toLocaleString()} delivery</p>}
             </div>
           ) : vendorLocation && (
             <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/90 drop-shadow sm:text-xs" title={fullAddress}>
