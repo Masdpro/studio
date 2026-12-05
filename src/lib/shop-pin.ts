@@ -21,3 +21,28 @@ export function parsePin(lat: unknown, lng: unknown): { pin?: { latitude: number
   const round = (n: number) => Math.round(n * 1e6) / 1e6;
   return { pin: { latitude: round(a), longitude: round(b) } };
 }
+
+/** What the map says is at a pin (from /api/geocode/reverse). */
+export type PinPlace = { address: string; street?: string; area?: string; city?: string; state?: string };
+
+/**
+ * Turns the place under a pin into a shop's street address and city, e.g.
+ * "29 Lawani Street, Yaba" + "Lagos". Null when the map only knows the town.
+ */
+export function shopAddressFromPlace(p: PinPlace): { streetAddress: string; city: string } | null {
+  const city = p.city || p.state || '';
+  const streetAddress = [p.street, p.area !== city ? p.area : undefined].filter(Boolean).join(', ');
+  if (!p.street && !streetAddress) {
+    // No street: use the whole line minus the city/state at the end.
+    const rest = p.address.split(',').map((s) => s.trim()).filter((s) => s && s !== city && s !== p.state && !/^\d{5,6}$/.test(s));
+    if (rest.length < 2) return null;
+    return { streetAddress: rest.join(', '), city };
+  }
+  return streetAddress ? { streetAddress, city } : null;
+}
+
+/** Loosely the same address? (case, punctuation and "Street"/"St" don't matter) */
+export function sameAddress(a: string, b: string): boolean {
+  const norm = (s: string) => s.toLowerCase().replace(/\bstreet\b/g, 'st').replace(/\broad\b/g, 'rd').replace(/\bavenue\b/g, 'ave').replace(/[^a-z0-9]/g, '');
+  return !!a && norm(a) === norm(b);
+}

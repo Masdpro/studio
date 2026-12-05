@@ -11,6 +11,8 @@ export async function register() {
     startEventCleanup();
     const { startBookingSchedule } = await import('./lib/services/bookings');
     startBookingSchedule();
+    const { startShopPinBackfill } = await import('./lib/services/shop-pins');
+    startShopPinBackfill();
   }
   if (process.env.NEXT_RUNTIME === 'edge') {
     await import('./sentry.edge.config');

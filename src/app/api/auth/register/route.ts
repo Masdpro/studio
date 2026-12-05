@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { parsePin } from '@/lib/shop-pin';
+import { autoPinVendor } from '@/lib/services/shop-pins';
 import bcrypt from 'bcryptjs';
 import { db } from '@/db';
 import { users } from '@/db/schema';
@@ -116,6 +117,7 @@ export async function POST(request: Request) {
       const pin = parsePin(profile.latitude, profile.longitude);
       if ('pin' in pin && pin.pin) Object.assign(v, pin.pin);
       await upsertVendor(existing.id, v as any);
+      await autoPinVendor(existing.id);
     }
     if (role === 'delivery_agent' && profile) await upsertDeliveryAgent(existing.id, pick(profile, AGENT_FIELDS) as any);
     startTradingRole(existing.id, normalizedPhone, roles.includes('vendor') || roles.includes('delivery_agent') || roles.includes('provider'));
@@ -160,6 +162,7 @@ export async function POST(request: Request) {
     const pin = parsePin(profile.latitude, profile.longitude);
     if ('pin' in pin && pin.pin) Object.assign(v, pin.pin);
     await upsertVendor(id, v as any);
+    await autoPinVendor(id);
   }
   if (role === 'delivery_agent' && profile) await upsertDeliveryAgent(id, pick(profile, AGENT_FIELDS) as any);
 

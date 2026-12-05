@@ -161,7 +161,7 @@ export default function Register() {
       {business ? <Field label={kind === 'delivery_agent' ? 'Home address' : 'Business address'} {...field('streetAddress')} /> : null}
       {kind === 'provider' ? <Field label="Area" {...field('area')} placeholder="e.g. Lekki Phase 1" /> : null}
       {business ? <Field label="City" {...field('city')} /> : null}
-      {kind === 'vendor' ? <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} /> : null}
+      {kind === 'vendor' ? <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} onUseAddress={(a) => setF((s) => ({ ...s, streetAddress: a.streetAddress, city: a.city || s.city }))} /> : null}
       {kind === 'delivery_agent' ? <Field label="Vehicle" {...field('vehicleDetails')} placeholder="e.g. Motorcycle, plate ABC123XY" /> : null}
       {!user ? <Field label="Password" {...field('password')} secureTextEntry hint="At least 8 characters" autoComplete="new-password" /> : null}
       {!user ? <Captcha onToken={setCaptcha} onNeeded={setNeedsCaptcha} /> : null}

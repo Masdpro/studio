@@ -100,7 +100,7 @@ export default function VendorProfile() {
       <Field side="shop" label="Phone" {...field('phone')} keyboardType="phone-pad" placeholder="08012345678" />
       <Field side="shop" label="Address" {...field('streetAddress')} />
       <Field side="shop" label="City" {...field('city')} />
-      <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} />
+      <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} onUseAddress={(a) => setF((s) => ({ ...s, streetAddress: a.streetAddress, city: a.city || s.city }))} />
       <Field side="shop" label="Opening hours" {...field('operatingHours')} placeholder="e.g. 9am to 7pm, Mon to Sat" />
       <Field side="shop" label="Store link name" {...field('slug')} autoCapitalize="none" hint={f.slug ? `cbuyapp.com/s/${f.slug}` : 'Your own short link to share'} />
       {msg ? <Txt side="shop" color={c.success}>{msg}</Txt> : null}

@@ -309,6 +309,10 @@ export function VendorRegistrationForm() {
                       value={field.value ?? null}
                       onChange={(p) => { field.onChange(p); form.clearErrors('pin'); }}
                       address={[form.watch('streetAddress'), form.watch('city')].filter(Boolean).join(', ')}
+                      onUseAddress={(a) => {
+                        form.setValue('streetAddress', a.streetAddress, { shouldDirty: true, shouldValidate: true });
+                        if (a.city) form.setValue('city', a.city, { shouldDirty: true, shouldValidate: true });
+                      }}
                       error={fieldState.error?.message}
                     />
                   </FormControl>

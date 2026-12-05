@@ -181,6 +181,7 @@ export function BranchesManager({ vendorName, mainAddress }: { vendorName?: stri
               value={form.pin}
               onChange={(p) => { setForm((f) => ({ ...f, pin: p })); setPinError(null); }}
               address={[form.streetAddress, form.city].filter(Boolean).join(', ')}
+              onUseAddress={(a) => setForm((f) => ({ ...f, streetAddress: a.streetAddress, city: a.city || f.city }))}
               error={pinError ?? undefined}
             />
             <div><Label htmlFor="b-phone">Branch phone</Label><Input id="b-phone" value={form.phone} onChange={set('phone')} {...leave('phone')} inputMode="tel" placeholder="08012345678" />{err('phone')}</div>

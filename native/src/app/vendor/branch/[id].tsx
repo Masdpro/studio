@@ -120,7 +120,7 @@ export default function EditBranch() {
           </ScrollView>
         </>
       ) : null}
-      <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} />
+      <ShopPinField value={pin} onChange={setPin} address={[f.streetAddress, f.city].filter(Boolean).join(', ')} onUseAddress={(a) => setF((s) => ({ ...s, streetAddress: a.streetAddress, city: a.city || s.city }))} />
       <Field side="shop" label="Branch phone" {...field('phone')} keyboardType="phone-pad" placeholder="08012345678" />
       <Field side="shop" label="Opening hours" {...field('operatingHours')} placeholder="e.g. 9am to 7pm, Mon to Sat" />
       <Txt side="shop" size={13} weight="600" style={{ marginBottom: 6 }}>Status</Txt>

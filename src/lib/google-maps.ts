@@ -77,7 +77,14 @@ export async function googlePlace(placeId: string, sessionToken?: string): Promi
   return { address: d.formattedAddress.replace(/, Nigeria$/, ''), position: { lat: d.location.latitude, lng: d.location.longitude } };
 }
 
-type GeocodeResult = { formatted_address: string; geometry: { location: { lat: number; lng: number } } };
+type GeocodeResult = {
+  formatted_address: string;
+  geometry: { location: { lat: number; lng: number } };
+  address_components?: { long_name: string; types: string[] }[];
+};
+
+/** A place as a whole line plus the pieces a shop address form needs. */
+export type PlaceParts = { address: string; street?: string; area?: string; city?: string; state?: string };
 
 /** A typed Nigerian address → coordinates (Geocoding API). */
 export async function googleGeocode(address: string): Promise<LatLng | null> {
@@ -92,7 +99,7 @@ export async function googleGeocode(address: string): Promise<LatLng | null> {
 }
 
 /** Coordinates → a street address (reverse geocoding), most specific result first. */
-export async function googleReverse(pos: LatLng): Promise<string | null> {
+export async function googleReverse(pos: LatLng): Promise<PlaceParts | null> {
   const key = googleMapsKey();
   if (!key) return null;
   const d = await call<{ status: string; results?: GeocodeResult[] }>(
@@ -100,7 +107,16 @@ export async function googleReverse(pos: LatLng): Promise<string | null> {
     { what: 'reverse' },
   );
   const hit = d?.status === 'OK' ? d.results?.[0] : undefined;
-  return hit ? hit.formatted_address.replace(/, Nigeria$/, '') : null;
+  if (!hit) return null;
+  const part = (...types: string[]) => hit.address_components?.find((c) => types.some((t) => c.types.includes(t)))?.long_name;
+  const street = [part('street_number'), part('route')].filter(Boolean).join(' ') || part('premise');
+  return {
+    address: hit.formatted_address.replace(/, Nigeria$/, ''),
+    street: street || undefined,
+    area: part('sublocality_level_1', 'sublocality', 'neighborhood'),
+    city: part('locality', 'administrative_area_level_2'),
+    state: part('administrative_area_level_1'),
+  };
 }
 
 // Road distances between two spots rarely change: remember them (rounded to ~10 m) for a day.

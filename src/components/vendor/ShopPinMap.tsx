@@ -15,11 +15,15 @@ const icon = L.divIcon({
   iconAnchor: [17, 34],
 });
 
+/** Street level: close enough to see the shop's building. */
+const PIN_ZOOM = 18;
+
 /**
- * The map inside the shop pin picker: tap anywhere or drag the pin to move it.
+ * The map inside the shop pin picker: tap anywhere or drag the pin to move it. When `focus` changes
+ * (pin placed from the address or this device) it zooms in on the pin.
  * OpenStreetMap tiles, no API key. Kept separate so it only loads in the browser.
  */
-export function ShopPinMap({ pin, onChange }: { pin: Pin | null; onChange: (p: Pin) => void }) {
+export function ShopPinMap({ pin, onChange, focus = 0, label }: { pin: Pin | null; onChange: (p: Pin) => void; focus?: number; label?: string | null }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const marker = useRef<L.Marker | null>(null);
@@ -29,7 +33,7 @@ export function ShopPinMap({ pin, onChange }: { pin: Pin | null; onChange: (p: P
   useEffect(() => {
     if (!box.current || map.current) return;
     const start = pin ?? LAGOS;
-    const m = L.map(box.current, { zoomControl: true, attributionControl: true }).setView([start.lat, start.lng], pin ? 17 : 12);
+    const m = L.map(box.current, { zoomControl: true, attributionControl: true }).setView([start.lat, start.lng], pin ? PIN_ZOOM : 12);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => change.current({ lat: e.latlng.lat, lng: e.latlng.lng }));
     map.current = m;
@@ -63,6 +67,21 @@ export function ShopPinMap({ pin, onChange }: { pin: Pin | null; onChange: (p: P
     }
     if (!m.getBounds().pad(-0.2).contains([pin.lat, pin.lng])) m.setView([pin.lat, pin.lng], Math.max(m.getZoom(), 16));
   }, [pin?.lat, pin?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The address at the pin, as a label above it.
+  useEffect(() => {
+    const mk = marker.current;
+    if (!mk) return;
+    mk.unbindTooltip();
+    if (label) mk.bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -34], className: 'shop-pin-label' }).openTooltip();
+  }, [label, pin?.lat, pin?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Placed from the address or this device: zoom right in on the exact spot.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !pin || !focus) return;
+    m.flyTo([pin.lat, pin.lng], PIN_ZOOM, { duration: 0.8 });
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={box} className="h-full w-full" role="application" aria-label="Map: tap where your shop is, or drag the pin" />;
 }

@@ -1,6 +1,7 @@
 import { getUserRoles } from '@/lib/roles';
 import { startTradingRole, normalizeNigerianPhone } from '@/lib/verification';
 import { parsePin } from '@/lib/shop-pin';
+import { autoPinVendor } from '@/lib/services/shop-pins';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -51,6 +52,8 @@ export async function POST(request: Request) {
     profile.imageUrl = img || null;
   }
   await upsertVendor(session.user.id, profile as any);
+  // No pin yet: place one from the address. The owner can move it; a pin they set is kept.
+  await autoPinVendor(session.user.id);
   if (isNew) startTradingRole(session.user.id, data.phone, before.includes('delivery_agent'));
 
   return NextResponse.json({ ok: true });

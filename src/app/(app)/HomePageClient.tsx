@@ -12,7 +12,7 @@ import { NearYouRow } from '@/components/home/NearYouRow';
 import { useShopperPosition } from '@/hooks/use-shopper-position';
 import { NEAR_KM, shopDistances } from '@/lib/shop-distance';
 import type { Product, Vendor, Market, VendorBranch } from '@/lib/types';
-import { vendorInLocation, vendorMatchesQuery } from '@/lib/vendor-search';
+import { vendorMatchesQuery, vendorsInLocation, type LocationFilter } from '@/lib/vendor-search';
 import { getSavedAddress, saveAddress, getAddressHistory, rememberAddress, forgetAddress, type SavedAddress } from '@/lib/delivery-address';
 import { LocationCombobox } from '@/components/home/LocationCombobox';
 import { VendorResultCard } from '@/components/vendor/VendorResultCard';
@@ -193,10 +193,19 @@ export default function HomePageClient({
     initialBranches.forEach(b => m.set(b.vendorId, [...(m.get(b.vendorId) ?? []), b]));
     return m;
   }, [initialBranches]);
-  const locationFilter = (): { value: string; all: string; current: string; coords: { latitude: number; longitude: number } | null } =>
+  const locationFilter = (): LocationFilter =>
     selectedLocation === CUSTOM_ADDRESS_VALUE
-      ? { value: USER_CURRENT_LOCATION_VALUE, all: ALL_LOCATIONS_VALUE, current: USER_CURRENT_LOCATION_VALUE, coords: customCoords }
+      ? { value: USER_CURRENT_LOCATION_VALUE, all: ALL_LOCATIONS_VALUE, current: USER_CURRENT_LOCATION_VALUE, coords: customCoords, address: activeAddress }
       : { value: selectedLocation, all: ALL_LOCATIONS_VALUE, current: USER_CURRENT_LOCATION_VALUE, coords: userCoords };
+  // Which shops the location filter lets through (null = all), how far each is, and how far out we looked.
+  const nearby = useMemo(
+    () => vendorsInLocation(mockVendors, branchesByVendor, locationFilter()),
+    [mockVendors, branchesByVendor, selectedLocation, customCoords, userCoords, activeAddress], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const inLocation = (vendorId: string) => !nearby.ids || nearby.ids.has(vendorId);
+  // Near an address: closest shops first (unpinned shops can't be placed, so they go last).
+  const byDistance = (a: string, b: string) => (nearby.km.get(a) ?? Infinity) - (nearby.km.get(b) ?? Infinity);
+  const sortNearest = nearby.radiusKm !== null;
 
   const locationsForFilter = useMemo(() => {
     const uniqueLocations = Array.from(
@@ -329,13 +338,13 @@ export default function HomePageClient({
   };
 
   const vendorsForFilter = useMemo(() => {
-    const vendorsFilteredByLocation = mockVendors.filter(v => vendorInLocation(v, branchesByVendor.get(v.id) ?? [], locationFilter()));
+    const vendorsFilteredByLocation = mockVendors.filter(v => inLocation(v.id));
 
     const productVendorIds = Array.from(new Set(sampleProducts.map(p => p.vendorId)));
     const availableVendors = vendorsFilteredByLocation.filter(v => productVendorIds.includes(v.id));
 
     return [{ id: 'All', businessName: 'All Vendors', locationTag: 'Any', latitude: 0, longitude: 0, streetAddress:'', city:'', country:'', contactEmail:'', phone:'' }, ...availableVendors];
-  }, [selectedLocation, userCoords, customCoords]);
+  }, [nearby]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isMounted.current) {
@@ -350,10 +359,10 @@ export default function HomePageClient({
   const vendorOptions = useMemo(() => {
     if (activeView !== 'markets') return vendorsForFilter;
     const inMarkets = mockVendors.filter(
-      v => v.marketId && (selectedLocation === USER_CURRENT_LOCATION_VALUE || vendorInLocation(v, branchesByVendor.get(v.id) ?? [], locationFilter()))
+      v => v.marketId && (selectedLocation === USER_CURRENT_LOCATION_VALUE || inLocation(v.id))
     );
     return [vendorsForFilter[0], ...inMarkets];
-  }, [activeView, vendorsForFilter, selectedLocation]);
+  }, [activeView, vendorsForFilter, selectedLocation, nearby]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Markets view: picking a vendor opens the market that holds the store, on that store's page.
   const handleVendorChange = (vendorId: string) => {
@@ -379,10 +388,13 @@ export default function HomePageClient({
     const q = searchTerm.trim().toLowerCase();
     if (!q) return [];
     return mockVendors
-      .filter(v => vendorTextMatches(v, q) && vendorInLocation(v, branchesByVendor.get(v.id) ?? [], locationFilter()))
-      .sort((a, b) => Number(b.businessName.toLowerCase().includes(q)) - Number(a.businessName.toLowerCase().includes(q)) || a.businessName.localeCompare(b.businessName))
+      .filter(v => vendorTextMatches(v, q) && inLocation(v.id))
+      .sort((a, b) =>
+        Number(b.businessName.toLowerCase().includes(q)) - Number(a.businessName.toLowerCase().includes(q)) ||
+        (sortNearest ? byDistance(a.id, b.id) : 0) ||
+        a.businessName.localeCompare(b.businessName))
       .slice(0, 12);
-  }, [searchTerm, selectedLocation, userCoords, initialBranches]);
+  }, [searchTerm, nearby, initialBranches]); // eslint-disable-line react-hooks/exhaustive-deps
   const productCountByVendor = useMemo(() => {
     const m = new Map<string, number>();
     sampleProducts.forEach(p => m.set(p.vendorId, (m.get(p.vendorId) ?? 0) + 1));
@@ -415,11 +427,9 @@ export default function HomePageClient({
 
 
   const filteredProducts = useMemo(() => {
-    const vendorsToFilterBy = mockVendors.filter(v => vendorInLocation(v, branchesByVendor.get(v.id) ?? [], locationFilter()));
+    const vendorIdsFromLocationFilter = new Set(mockVendors.filter(v => inLocation(v.id)).map(v => v.id));
 
-    const vendorIdsFromLocationFilter = new Set(vendorsToFilterBy.map(v => v.id));
-
-    return sampleProducts.filter(product => {
+    const matching = sampleProducts.filter(product => {
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
 
       const matchesVendor = selectedVendorId === 'All' || product.vendorId === selectedVendorId;
@@ -449,7 +459,9 @@ export default function HomePageClient({
 
       return matchesCategory && matchesSearch && matchesVendor && matchesLocationCriteria;
     });
-  }, [searchTerm, selectedCategory, selectedVendorId, selectedLocation, userCoords, locationError, isLocating, initialBranches]);
+    // Stable sort: keeps the usual order among items from the same shop / same distance.
+    return sortNearest ? matching.sort((a, b) => byDistance(a.vendorId, b.vendorId)) : matching;
+  }, [searchTerm, selectedCategory, selectedVendorId, selectedLocation, nearby, locationError, isLocating]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draw the first products at once and the rest as the person scrolls (keeps the Shop page instant to open).
   const shownProducts = useRevealMore(filteredProducts.length, filteredProducts);
@@ -774,6 +786,9 @@ export default function HomePageClient({
                   <ShoppingBag className="h-6 w-6 text-primary" />
                   Explore Local Items
                 </h2>
+                {nearby.radiusKm !== null && (
+                  <p className="-mt-4 mb-4 text-sm text-muted-foreground">Nearest shops first, within {nearby.radiusKm} km of your address.</p>
+                )}
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
                   {filteredProducts.slice(0, shownProducts.count).map((product) => {
                     const vendor = vendorById.get(product.vendorId);
@@ -816,7 +831,9 @@ export default function HomePageClient({
                     <Search className="h-14 w-14 text-muted-foreground/40 mb-4" />
                     <p className="text-xl font-semibold mb-2">No items found</p>
                     <p className="text-muted-foreground max-w-xs mx-auto">
-                      Try adjusting your search or filters to see more results.
+                      {nearby.radiusKm !== null && nearby.ids?.size === 0
+                        ? `No shops on Closebuy within ${nearby.radiusKm} km of this address yet. Try another address or All Locations.`
+                        : 'Try adjusting your search or filters to see more results.'}
                     </p>
                   </div>
                 )}
