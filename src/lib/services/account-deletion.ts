@@ -26,6 +26,8 @@ import {
   notifications,
   orders,
   pushTokens,
+  conversations,
+  messages,
   reviews,
   serviceProviders,
   users,
@@ -133,6 +135,12 @@ export async function deleteAccount(userId: string, password: string, now = new 
     tx.delete(bankAccounts).where(eq(bankAccounts.userId, userId)).run();
     tx.delete(notifications).where(eq(notifications.userId, userId)).run();
     tx.delete(pushTokens).where(eq(pushTokens.userId, userId)).run();
+    // Their message threads go with them (both sides of each thread).
+    const threads = tx.select({ id: conversations.id }).from(conversations).where(or(eq(conversations.customerId, userId), eq(conversations.providerId, userId))).all().map((t) => t.id);
+    if (threads.length) {
+      tx.delete(messages).where(inArray(messages.conversationId, threads)).run();
+      tx.delete(conversations).where(inArray(conversations.id, threads)).run();
+    }
     // Their thumbs up/down still count for the shop, but their words go.
     tx.update(reviews).set({ comment: null }).where(eq(reviews.reviewerId, userId)).run();
     // Business and delivery profiles keep their name (it appears on past orders) but lose contact details.

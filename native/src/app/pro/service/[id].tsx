@@ -31,6 +31,7 @@ export default function EditService() {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [priceFrom, setPriceFrom] = useState(false);
+  const [deposit, setDeposit] = useState(false);
   const [dur, setDur] = useState(60);
   const [where, setWhere] = useState<'shop' | 'home' | 'either'>('shop');
   const [fee, setFee] = useState('');
@@ -46,6 +47,7 @@ export default function EditService() {
     setDescription(s.description ?? '');
     setPrice(String(s.price));
     setPriceFrom(s.priceFrom);
+    setDeposit(!!s.deposit);
     setDur(s.durationMin);
     setWhere(s.location);
     setFee(s.callOutFee ? String(s.callOutFee) : '');
@@ -56,7 +58,7 @@ export default function EditService() {
     if (!checks.validateAll({ name, description, price, fee: where === 'shop' ? '' : fee })) return;
     setErr(null);
     setBusy('save');
-    const body = { name, description, price: Number(price), priceFrom, durationMin: dur, location: where, callOutFee: where === 'shop' ? null : Number(fee || 0), paused };
+    const body = { name, description, price: Number(price), priceFrom, deposit, durationMin: dur, location: where, callOutFee: where === 'shop' ? null : Number(fee || 0), paused };
     try {
       if (isNew) {
         const r = await api<{ service: { id: string } }>('/api/provider/services', { body });
@@ -116,6 +118,11 @@ export default function EditService() {
         <Txt side="book" style={{ flex: 1 }}>Show as “from” price</Txt>
         <Switch value={priceFrom} onValueChange={setPriceFrom} />
       </Row>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+        <Txt side="book" style={{ flex: 1 }}>Take a 40% deposit when booking</Txt>
+        <Switch value={deposit} onValueChange={setDeposit} />
+      </Row>
+      <Txt side="book" muted size={12} style={{ marginBottom: 14 }}>Good for expensive jobs. The customer pays the rest from their wallet when they give you their code at the end.</Txt>
       <Txt side="book" size={13} weight="600" style={{ marginBottom: 6 }}>How long it takes</Txt>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
         {DURATIONS.map((d) => <Chip side="book" key={d} label={duration(d)} active={dur === d} onPress={() => setDur(d)} />)}

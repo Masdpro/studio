@@ -16,6 +16,7 @@ import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
 import { rules } from '@/lib/field-rules';
 import { InfoTip } from '@/components/ui/info-tip';
+import { ShopPinPicker } from '@/components/vendor/ShopPinPicker';
 
 type Checked = 'businessName' | 'tagline' | 'since' | 'contactEmail' | 'phone' | 'streetAddress' | 'area' | 'city';
 const PROFILE_RULES = {
@@ -32,6 +33,7 @@ const PROFILE_RULES = {
 type Profile = {
   businessName: string; slug: string; category: string; tagline: string | null; about: string | null; contactEmail: string; phone: string;
   streetAddress: string; area: string; city: string; imageUrl: string | null; since: number | null;
+  latitude: number | null; longitude: number | null;
 };
 
 /** The service business's public details: name, what it does, where, and the story customers read. */
@@ -122,6 +124,13 @@ export default function ProviderProfilePage() {
             {field('area', 'Area')}
             {field('city', 'City')}
           </div>
+          <ShopPinPicker
+            value={f.latitude != null && f.longitude != null ? { lat: f.latitude, lng: f.longitude } : null}
+            onChange={(p) => set({ latitude: p?.lat ?? null, longitude: p?.lng ?? null })}
+            address={[f.streetAddress, f.area, f.city].filter(Boolean).join(', ')}
+            onUseAddress={(a) => set({ streetAddress: a.streetAddress, city: a.city || f.city })}
+          />
+          <p className="-mt-1 text-xs text-muted-foreground">Customers see roughly how far away you are (to about 500 m), never this exact spot.</p>
           <Button onClick={save} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save profile</Button>
         </CardContent>
       </Card>

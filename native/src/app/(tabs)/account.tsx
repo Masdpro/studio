@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { BarChart3, Bell, Bike, Briefcase, ChevronRight, Compass, FileText, LogOut, Package, PlusCircle, Shield, ShieldCheck, Store, Trash2, UserCog } from 'lucide-react-native';
+import { BarChart3, Bell, Bike, MessageSquare, Briefcase, ChevronRight, Compass, FileText, LogOut, Package, PlusCircle, Shield, ShieldCheck, Store, Trash2, UserCog } from 'lucide-react-native';
 import { Alert, Platform, View } from 'react-native';
 import { replayTour } from '@/components/QuickTour';
 import { SignInPrompt } from '@/components/SignInPrompt';
@@ -49,6 +49,7 @@ export default function Account() {
       ) : null}
 
       <Card style={{ marginTop: 14 }}>
+        <ListItem icon={icon(MessageSquare)} title="Messages" detail="Talk to professionals and customers" onPress={() => router.push('/messages')} right={chev} />
         <ListItem icon={icon(Bell)} title="Notifications" onPress={() => router.push('/notifications')} right={chev} />
         <ListItem icon={icon(Package)} title="Errands" detail="Ask a rider to buy anything for you" onPress={() => router.push('/errands')} right={chev} />
         <ListItem icon={icon(Compass)} title="App tour" detail="A quick look at how shopping and booking work" onPress={() => { router.navigate('/'); replayTour(); }} right={chev} />

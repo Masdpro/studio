@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Loading, Pill, Row, Screen, Sheet, Txt } from '@/components/ui';
@@ -15,7 +15,7 @@ import { useFieldChecks } from '@/lib/use-field-checks';
 
 const CODE_RULES = { code: rules.digits(4, "the customer's code") };
 
-type PB = { id: string; serviceName: string; startsAt: string; endsAt: string; status: string; location: 'shop' | 'home'; address: string | null; note: string | null; price: number; total: number; customerName: string; customerPhone: string | null; respondBy: string | null };
+type PB = { id: string; serviceName: string; startsAt: string; endsAt: string; status: string; location: 'shop' | 'home'; address: string | null; note: string | null; price: number; total: number; customerName: string; customerPhone: string | null; respondBy: string | null; paid: number; deposit: boolean; seriesId: string | null };
 
 export default function ProBookings() {
   const c = useColors('book');
@@ -29,8 +29,8 @@ export default function ProBookings() {
   const [err, setErr] = useState<string | null>(null);
   const all = q.data?.bookings ?? [];
   const requests = all.filter((b) => b.status === 'Requested');
-  const upcoming = all.filter((b) => b.status === 'Confirmed').sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt));
-  const past = all.filter((b) => !['Requested', 'Confirmed'].includes(b.status)).sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt));
+  const upcoming = all.filter((b) => b.status === 'Confirmed' || b.status === 'Scheduled').sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt));
+  const past = all.filter((b) => !['Scheduled', 'Requested', 'Confirmed'].includes(b.status)).sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt));
   const list = tab === 'requests' ? requests : tab === 'upcoming' ? upcoming : past;
 
   const act = async (b: PB, action: string, extra: Record<string, unknown> = {}) => {
@@ -72,8 +72,11 @@ export default function ProBookings() {
               </Row>
               <Txt side="book" weight="600" style={{ marginTop: 4 }}>{when(b.startsAt)}</Txt>
               <Txt side="book" size={14} muted>{b.customerName} · {naira(b.price)}</Txt>
-              <Txt side="book" size={13} muted>{b.location === 'home' ? `At the customer’s: ${b.address}` : 'At your place'}</Txt>
+              <Txt side="book" size={13} muted>{b.location === 'home' ? `At the customer’s: ${b.address}` : 'At your place'}{b.seriesId ? ' · repeat booking' : ''}</Txt>
+              {b.status === 'Scheduled' ? <Txt side="book" size={12} muted style={{ marginTop: 4 }}>Later session of a repeat booking. The customer pays a day before; if they don’t by 12 hours before, the time is freed.</Txt> : null}
+              {b.status === 'Confirmed' && b.deposit && b.total > b.paid ? <Txt side="book" size={12} muted style={{ marginTop: 4 }}>{naira(b.paid)} deposit paid. The other {naira(b.total - b.paid)} is taken from the customer’s wallet when you enter their code.</Txt> : null}
               {b.note ? <Txt side="book" size={13} style={{ marginTop: 4 }}>“{b.note}”</Txt> : null}
+              <Button side="book" small kind="ghost" title={`Message ${b.customerName.split(' ')[0]}`} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => router.push(`/messages/new?booking=${b.id}`)} />
               {b.customerPhone ? <Button side="book" small kind="ghost" title={`Call ${b.customerPhone}`} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => Linking.openURL(`tel:${b.customerPhone}`)} /> : null}
               {b.status === 'Requested' ? (
                 <Row style={{ marginTop: 10 }}>
@@ -90,6 +93,9 @@ export default function ProBookings() {
                     <Button side="book" small kind="ghost" title="Cancel" onPress={() => confirmAsk('Cancel this booking?', 'The customer gets a full refund. Cancelling often hurts your ranking.', 'Cancel booking', () => act(b, 'cancel'))} />
                   )}
                 </Row>
+              ) : null}
+              {b.status === 'Scheduled' && !started ? (
+                <Button side="book" small kind="ghost" title="Cancel this session" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => confirmAsk('Cancel this session?', 'Nothing has been paid for it yet. The customer is told.', 'Cancel session', () => act(b, 'cancel'))} />
               ) : null}
             </Card>
           );

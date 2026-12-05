@@ -12,6 +12,7 @@ import { useTradingStatus } from '@/hooks/use-trading-status';
 import { naira, whenLabel } from '@/lib/booking-time';
 import { categoryLabel } from '@/lib/service-categories';
 import { InfoTip } from '@/components/ui/info-tip';
+import { ShopReviews } from '@/components/reviews/ShopReviews';
 
 type Summary = {
   provider: { businessName: string; slug: string; category: string; area: string; city: string };
@@ -98,7 +99,7 @@ export default function ProviderDashboardPage() {
         {stat('To answer', summary.requests, Inbox, '/provider/bookings', summary.requests ? 'Answer within 4 hours' : 'All caught up')}
         {stat('Upcoming', summary.upcoming.length, CalendarCheck, '/provider/bookings')}
         {stat('Done this month', summary.completedThisMonth, CalendarCog)}
-        {stat('Earned this month', naira(summary.earnedThisMonth), Wallet, '/wallet', 'After fees')}
+        {stat('Earned this month', naira(summary.earnedThisMonth), Wallet, '/provider/earnings', 'After fees · see details')}
       </div>
 
       {(summary.services === 0 || summary.servicesWithoutPhotos > 0) && (
@@ -148,6 +149,13 @@ export default function ProviderDashboardPage() {
           </CardContent>
         </Card>
       </div>
+      {user && (
+        <Card id="reviews">
+          <CardContent className="pt-6">
+            <ShopReviews providerId={user.id} title="Your reviews" emptyText="No reviews yet. Customers can review you once you've entered their code at the end of a job." />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

@@ -27,6 +27,7 @@ export const ORDER_STATUS: Record<string, { label: string; tone: 'neutral' | 'go
 export const orderStatus = (s: string) => ORDER_STATUS[s] ?? { label: s.replace(/([a-z])([A-Z])/g, '$1 $2'), tone: 'neutral' as const };
 
 export const BOOKING_STATUS: Record<string, { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' | 'info' }> = {
+  Scheduled: { label: 'Held, pay later', tone: 'info' },
   Requested: { label: 'Waiting for reply', tone: 'warn' },
   Confirmed: { label: 'Confirmed', tone: 'good' },
   Completed: { label: 'Completed', tone: 'neutral' },

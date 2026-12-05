@@ -9,7 +9,7 @@ import { SideSwitch } from '@/components/SideSwitch';
 import { Chip, Empty, ErrorNote, IconButton, Img, Loading, Row, SearchBar, Section, Txt } from '@/components/ui';
 import { BOOKING_STATUS, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
-import { useShopDistances } from '@/lib/distance';
+import { useProviderDistances, useShopDistances } from '@/lib/distance';
 import { initials, SERVICE_CATEGORIES } from '@/lib/service-categories';
 import { useSession } from '@/lib/session';
 import { useAutoLocation } from '@/lib/my-location';
@@ -240,7 +240,12 @@ function BookHome() {
   const { data, isLoading, error, refetch, isRefetching } = useCatalog();
   const { c } = useSide();
   const [cat, setCat] = useState<string | null>(null);
-  const providers = useMemo(() => (data?.providers ?? []).filter((p) => !cat || p.category === cat), [data, cat]);
+  const km = useProviderDistances();
+  // Nearest first when we know where the customer is.
+  const providers = useMemo(
+    () => (data?.providers ?? []).filter((p) => !cat || p.category === cat).sort((a, b) => (km.get(a.id) ?? Infinity) - (km.get(b.id) ?? Infinity)),
+    [data, cat, km],
+  );
   const used = new Set((data?.providers ?? []).map((p) => p.category));
   const cats = SERVICE_CATEGORIES.filter((k) => used.has(k.id));
   return (
@@ -281,7 +286,7 @@ function BookHome() {
       }
       renderItem={({ item }) => (
         <View style={{ paddingHorizontal: PAD }}>
-          <ProviderCard p={item} />
+          <ProviderCard p={item} km={km.get(item.id)} />
         </View>
       )}
     />

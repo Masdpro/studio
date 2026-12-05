@@ -1,10 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Clock, Home, Images, MapPin, Store } from 'lucide-react-native';
+import { Clock, Home, Images, MapPin, MessageSquare, Store } from 'lucide-react-native';
 import { View } from 'react-native';
 import { ProviderBadge } from '@/components/cards';
+import { ReviewList, ReviewScore, type ReviewItem } from '@/components/Reviews';
 import { Button, Card, Empty, H1, Img, Loading, Row, Screen, Txt } from '@/components/ui';
+import { formatDistance, useProviderDistances } from '@/lib/distance';
 import { duration } from '@/lib/format';
-import { useCatalog } from '@/lib/query';
+import { useCatalog, useGet } from '@/lib/query';
 import { categoryLabel } from '@/lib/service-categories';
 import { useColors } from '@/lib/side';
 import { naira } from '@/lib/theme';
@@ -14,6 +16,8 @@ export default function ProviderScreen() {
   const { data, isLoading, refetch, isRefetching } = useCatalog();
   const c = useColors('book');
   const p = data?.providers.find((x) => x.slug === slug);
+  const km = useProviderDistances();
+  const reviews = useGet<{ reviews: ReviewItem[] }>(['provider-reviews', p?.id], p ? `/api/providers/${p.id}/reviews?limit=10` : null);
   if (!p) return <Screen side="book" edges={[]}>{isLoading ? <Loading side="book" /> : <Empty title="This business isn’t taking bookings right now" />}</Screen>;
   return (
     <Screen side="book" edges={[]} refreshing={isRefetching} onRefresh={refetch}>
@@ -26,9 +30,11 @@ export default function ProviderScreen() {
         </View>
       </Row>
       {p.tagline ? <Txt side="book" style={{ marginTop: 12 }} size={16} weight="600">{p.tagline}</Txt> : null}
-      <Row gap={6} style={{ marginTop: 10 }}><MapPin size={14} color={c.muted} /><Txt side="book" size={14} muted>{p.area}, {p.city}</Txt></Row>
+      {p.reviews?.total ? <View style={{ marginTop: 10 }}><ReviewScore side="book" summary={p.reviews} /></View> : null}
+      <Row gap={6} style={{ marginTop: 10 }}><MapPin size={14} color={c.muted} /><Txt side="book" size={14} muted>{p.area}, {p.city}{km.get(p.id) != null ? ` · about ${formatDistance(km.get(p.id)!)} away` : ''}</Txt></Row>
       <Row gap={6} style={{ marginTop: 4 }}><Clock size={14} color={p.nextFree?.today ? c.success : c.muted} /><Txt side="book" size={14} color={p.nextFree?.today ? c.success : c.muted}>{p.nextFree ? `Next free: ${p.nextFree.label}` : 'Fully booked this week'}</Txt></Row>
       {p.about ? <Txt side="book" muted style={{ marginTop: 12 }}>{p.about}</Txt> : null}
+      <Button side="book" small kind="secondary" title="Ask a question" icon={<MessageSquare size={16} color={c.text} />} style={{ marginTop: 14, alignSelf: 'flex-start' }} onPress={() => router.push(`/messages/new?provider=${p.id}`)} />
       <Txt side="book" weight="700" muted size={12} style={{ marginTop: 22, marginBottom: 8 }}>SERVICES</Txt>
       {p.services.map((s) => (
         <Card side="book" key={s.id} style={{ marginBottom: 12, padding: 0, overflow: 'hidden' }}>
@@ -53,6 +59,14 @@ export default function ProviderScreen() {
           </View>
         </Card>
       ))}
+      {p.reviews?.total ? (
+        <>
+          <Txt side="book" weight="700" muted size={12} style={{ marginTop: 10, marginBottom: 8 }}>WHAT CUSTOMERS SAY</Txt>
+          <Card side="book">
+            <ReviewList side="book" reviews={reviews.data?.reviews ?? []} empty={`${p.reviews.positive} thumbs up and ${p.reviews.total - p.reviews.positive} thumbs down so far, no comments yet.`} />
+          </Card>
+        </>
+      ) : null}
     </Screen>
   );
 }

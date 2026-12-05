@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { vendorBranches, vendors } from '@/db/schema';
+import { serviceProviders, vendorBranches, vendors } from '@/db/schema';
 import { log } from '@/lib/log';
 import { geocodeAddress } from '@/lib/services/geocode';
 import { inNigeria } from '@/lib/shop-pin';
@@ -39,6 +39,21 @@ export async function autoPinVendor(vendorId: string): Promise<boolean> {
   }
 }
 
+/** Pins a professional's business from its address if it has no pin yet. Never throws. */
+export async function autoPinProvider(providerId: string): Promise<boolean> {
+  try {
+    const p = db.select().from(serviceProviders).where(eq(serviceProviders.id, providerId)).get();
+    if (!p || (p.latitude != null && p.longitude != null)) return false;
+    const pin = await pinFromAddress([p.streetAddress, p.area].filter(Boolean).join(', '), p.city, p.country);
+    if (!pin) return false;
+    db.update(serviceProviders).set(pin).where(and(eq(serviceProviders.id, providerId), or(isNull(serviceProviders.latitude), isNull(serviceProviders.longitude)))).run();
+    return true;
+  } catch (err) {
+    log.warn('Could not pin a professional from their address', { area: 'maps', providerId, err });
+    return false;
+  }
+}
+
 /** Gives every unpinned shop and branch a pin from its address. Slow on purpose (free map lookups are rate-limited). */
 export async function backfillShopPins(pause = 1100): Promise<{ shops: number; branches: number }> {
   const wait = () => new Promise((r) => setTimeout(r, pause));
@@ -56,7 +71,12 @@ export async function backfillShopPins(pause = 1100): Promise<{ shops: number; b
     }
     await wait();
   }
-  if (shops || branches) log.info('Pinned shops from their addresses', { area: 'maps', shops, branches });
+  let pros = 0;
+  for (const p of db.select({ id: serviceProviders.id }).from(serviceProviders).where(unpinned(serviceProviders.latitude, serviceProviders.longitude, serviceProviders.streetAddress)).all()) {
+    if (await autoPinProvider(p.id)) pros++;
+    await wait();
+  }
+  if (shops || branches || pros) log.info('Pinned shops and professionals from their addresses', { area: 'maps', shops, branches, professionals: pros });
   return { shops, branches };
 }
 

@@ -7,6 +7,8 @@ export function appRouteFor(link?: string): string | null {
   if ((x = m(/^\/orders\/?\?.*order=([\w-]+)/)) || (x = m(/^\/orders\/([\w-]+)/))) return `/order/${x[1]}`;
   if (path.startsWith('/orders')) return '/activity';
   if (path.startsWith('/bookings')) return '/activity';
+  if ((x = m(/^\/messages\/?\?.*c=([\w-]+)/))) return `/messages/${x[1]}`;
+  if (path.startsWith('/messages')) return '/messages';
   if (path.startsWith('/wallet')) return '/wallet';
   if (path.startsWith('/errands')) return '/errands';
   if (path.startsWith('/account/verification')) return '/verification';

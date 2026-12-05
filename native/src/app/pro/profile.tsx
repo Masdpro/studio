@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView } from 'react-native';
 import { ProviderBadge } from '@/components/cards';
+import { ShopPinField, type Pin } from '@/components/ShopPinField';
 import { Button, Chip, Field, Loading, Row, Screen, Txt } from '@/components/ui';
 import { api, uploadImage } from '@/lib/api';
 import { pickPhoto } from '@/lib/pick';
@@ -34,9 +35,13 @@ export default function ProProfile() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [pin, setPin] = useState<Pin | null>(null);
   useEffect(() => {
     const p = q.data?.provider;
-    if (p) setF(Object.fromEntries(FIELDS.map((k) => [k, p[k] == null ? '' : String(p[k])])));
+    if (p) {
+      setF(Object.fromEntries(FIELDS.map((k) => [k, p[k] == null ? '' : String(p[k])])));
+      setPin(p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null);
+    }
   }, [q.data]);
   const set = (k: string) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const checks = useFieldChecks<Checked>(PROFILE_RULES);
@@ -69,7 +74,7 @@ export default function ProProfile() {
     if (!checks.validateAll(f)) return setErr('Some entries need fixing. Check the messages above.');
     setBusy('save');
     try {
-      await api('/api/provider/profile', { method: 'PUT', body: { ...f, since: f.since ? Number(f.since) : null, imageUrl: f.imageUrl || null } });
+      await api('/api/provider/profile', { method: 'PUT', body: { ...f, since: f.since ? Number(f.since) : null, imageUrl: f.imageUrl || null, ...(pin ? { latitude: pin.lat, longitude: pin.lng } : {}) } });
       setMsg('Saved.');
       qc.invalidateQueries({ queryKey: ['catalog'] });
       qc.invalidateQueries({ queryKey: ['pro-summary'] });
@@ -98,6 +103,13 @@ export default function ProProfile() {
       <Field side="book" label="Street address" {...field('streetAddress')} hint="Only shown to customers who book you" />
       <Field side="book" label="Area" {...field('area')} />
       <Field side="book" label="City" {...field('city')} />
+      <ShopPinField
+        value={pin}
+        onChange={setPin}
+        address={[f.streetAddress, f.area, f.city].filter(Boolean).join(', ')}
+        onUseAddress={(a) => setF((s) => ({ ...s, streetAddress: a.streetAddress, city: a.city || s.city }))}
+      />
+      <Txt side="book" muted size={12} style={{ marginTop: -8, marginBottom: 12 }}>Customers see roughly how far away you are (to about 500 m), never this exact spot.</Txt>
       <Field side="book" label="In business since (year)" {...field('since')} onChangeText={(t) => { const v = t.replace(/\D/g, '').slice(0, 4); set('since')(v); checks.changed('since', v); }} keyboardType="number-pad" />
       {msg ? <Txt side="book" color={c.success}>{msg}</Txt> : null}
       {err ? <Txt side="book" color={c.danger}>{err}</Txt> : null}

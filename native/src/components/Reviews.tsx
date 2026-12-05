@@ -27,8 +27,8 @@ export function ReviewScore({ summary, side = 'shop', size = 13 }: { summary?: R
   );
 }
 
-function Thumbs({ value, onChange }: { value: Rating | null; onChange: (r: Rating) => void }) {
-  const c = useColors('shop');
+function Thumbs({ value, onChange, side = 'shop' }: { value: Rating | null; onChange: (r: Rating) => void; side?: Side }) {
+  const c = useColors(side);
   return (
     <Row gap={10}>
       {(['positive', 'negative'] as const).map((r) => {
@@ -44,7 +44,7 @@ function Thumbs({ value, onChange }: { value: Rating | null; onChange: (r: Ratin
             style={{ flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? tone : c.border, backgroundColor: c.card }}
           >
             <Icon color={on ? tone : c.muted} size={20} />
-            <Txt side="shop" weight="700" color={on ? tone : c.text}>{r === 'positive' ? 'Good' : 'Not good'}</Txt>
+            <Txt side={side} weight="700" color={on ? tone : c.text}>{r === 'positive' ? 'Good' : 'Not good'}</Txt>
           </Pressable>
         );
       })}
@@ -110,6 +110,59 @@ export function OrderReview({ orderId }: { orderId: string }) {
       {err ? <Txt side="shop" size={13} color={c.danger} style={{ marginBottom: 8 }}>{err}</Txt> : null}
       <Button side="shop" title="Send review" loading={busy} disabled={!shop} onPress={send} />
       <Txt side="shop" muted size={11} center style={{ marginTop: 8 }}>Reviews can’t be changed once sent. Shoppers see your first name with your comment.</Txt>
+    </Card>
+  );
+}
+
+type BookingReviewData = { canReview: boolean; review: Given };
+
+/** On a finished booking: thumbs up/down and a comment for the professional, sent once. */
+export function BookingReview({ bookingId, providerName }: { bookingId: string; providerName: string }) {
+  const c = useColors('book');
+  const qc = useQueryClient();
+  const q = useGet<BookingReviewData>(['booking-review', bookingId], `/api/bookings/${bookingId}/review`);
+  const [rating, setRating] = useState<Rating | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const d = q.data;
+  if (!d?.canReview) return null;
+
+  if (d.review) {
+    const Icon = d.review.rating === 'positive' ? ThumbsUp : ThumbsDown;
+    return (
+      <Card side="book" style={{ marginTop: 16 }}>
+        <Row gap={8}>
+          <Icon color={d.review.rating === 'positive' ? c.success : c.danger} size={18} />
+          <Txt side="book" weight="700">Thanks for your review</Txt>
+        </Row>
+        {d.review.comment ? <Txt side="book" muted size={13} style={{ marginTop: 4 }}>“{d.review.comment}”</Txt> : null}
+      </Card>
+    );
+  }
+
+  const send = async () => {
+    if (!rating) return setErr('Choose a thumbs up or down.');
+    setErr(null);
+    setBusy(true);
+    try {
+      const saved = await api<BookingReviewData>(`/api/bookings/${bookingId}/review`, { body: { rating, comment: note } });
+      qc.setQueryData(['booking-review', bookingId], saved);
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card side="book" style={{ marginTop: 16 }}>
+      <Txt side="book" weight="800" style={{ marginBottom: 10 }}>How was {providerName}?</Txt>
+      <Thumbs side="book" value={rating} onChange={setRating} />
+      {rating ? <Field side="book" value={note} onChangeText={setNote} placeholder="What went well or could be better? (optional)" maxLength={500} multiline style={{ marginTop: 10, minHeight: 70 }} /> : <View style={{ height: 12 }} />}
+      {err ? <Txt side="book" size={13} color={c.danger} style={{ marginBottom: 8 }}>{err}</Txt> : null}
+      <Button side="book" title="Send review" loading={busy} disabled={!rating} onPress={send} />
+      <Txt side="book" muted size={11} center style={{ marginTop: 8 }}>Reviews can’t be changed once sent. Others see your first name with your comment.</Txt>
     </Card>
   );
 }

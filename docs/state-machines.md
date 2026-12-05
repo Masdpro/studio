@@ -245,14 +245,18 @@ stateDiagram-v2
 
 ## Booking
 
-A customer booking a provider's service for a time slot. Paid upfront from the wallet and held by Closebuy until the job is done.
+A customer booking a provider's service for a time slot. Paid upfront from the wallet (in full, or a 40% deposit with the rest at the end) and held by Closebuy until the job is done. Repeat bookings reserve later dates now and pay for each one a day before.
 
-Stored in `bookings.status`. Starts as `Requested` or `Confirmed`.
+Stored in `bookings.status`. Starts as `Requested` or `Confirmed` or `Scheduled`.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Requested
   [*] --> Confirmed
+  [*] --> Scheduled
+  Scheduled --> Confirmed : paid from the wallet 24 hours before (timer)
+  Scheduled --> Requested : paid, waiting for a provider who approves each booking (timer)
+  Scheduled --> Cancelled : not paid 12 hours before (timer), or cancelled by the customer, provider or support (customer, provider, admin)
   Requested --> Confirmed : provider accepts the request (provider)
   Requested --> Declined : provider declines the request (provider)
   Requested --> Expired : the provider didn't answer in time (timer)
@@ -273,16 +277,20 @@ stateDiagram-v2
 
 | Status | Meaning |
 | --- | --- |
+| `Scheduled` | A later session of a repeat booking: the time is held, and it is paid from the wallet 24 hours before. Released if still unpaid 12 hours before. |
 | `Requested` | Paid and waiting for the provider to accept (providers who approve each booking). Lapses after 4 hours, or 1 hour before the slot. |
 | `Confirmed` | The slot is booked. The customer has a 4-digit code to give the provider when the job is done. |
-| `Completed` | The provider entered the customer's code. The provider is paid. _(final)_ |
+| `Completed` | The provider entered the customer's code (any rest after a deposit is taken from the wallet then). The provider is paid. _(final)_ |
 | `Declined` | The provider turned the request down. Refunded in full. _(final)_ |
 | `Expired` | The provider didn't answer in time. Refunded in full. _(final)_ |
-| `Cancelled` | Cancelled. Full refund, except a customer cancelling within 24 hours of the slot: the provider keeps 50%. _(final)_ |
-| `NoShow` | The customer didn't turn up. The provider keeps 50%; the rest is refunded. _(final)_ |
+| `Cancelled` | Cancelled. Full refund, except a customer cancelling within 24 hours of the slot: the provider keeps 50% of what was paid. _(final)_ |
+| `NoShow` | The customer didn't turn up. The provider keeps 50% of what was paid; the rest is refunded. _(final)_ |
 
 | From | To | When | Who | Rules |
 | --- | --- | --- | --- | --- |
+| `Scheduled` | `Confirmed` | paid from the wallet 24 hours before (timer) | system | enough in the wallet |
+| `Scheduled` | `Requested` | paid, waiting for a provider who approves each booking (timer) | system | enough in the wallet |
+| `Scheduled` | `Cancelled` | not paid 12 hours before (timer), or cancelled by the customer, provider or support | customer, provider, admin | — |
 | `Requested` | `Confirmed` | provider accepts the request | provider | the slot is still free |
 | `Requested` | `Declined` | provider declines the request | provider | — |
 | `Requested` | `Expired` | the provider didn't answer in time (timer) | system | — |

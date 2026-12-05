@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { orders, reviews, users } from '@/db/schema';
+import { bookings, orders, reviews, users } from '@/db/schema';
 import { ORDER_COMPLETED } from '@/lib/state-machines/order';
 import { createNotification } from '@/lib/services/notifications';
 
@@ -9,10 +9,13 @@ import { createNotification } from '@/lib/services/notifications';
  * Reviews after an order: the customer gives the shop (and the rider, for a delivery) a thumbs up or
  * down with an optional comment. One review of each per order, only once the order is completed, and
  * it can't be changed afterwards. Shops' scores show on their store pages.
+ *
+ * Bookings work the same way: after a completed job the customer reviews the professional once
+ * (stored with the booking's id in `order_id` and reviewee type 'provider').
  */
 
 export type Rating = 'positive' | 'negative';
-export type RevieweeType = 'vendor' | 'delivery_agent';
+export type RevieweeType = 'vendor' | 'delivery_agent' | 'provider';
 export type ReviewInput = { rating?: unknown; comment?: unknown };
 export type OrderReview = { rating: Rating; comment: string | null; createdAt: Date };
 
@@ -87,6 +90,42 @@ export async function submitOrderReview(orderId: string, customerId: string, bod
     });
   }
   return getOrderReview(orderId, customerId);
+}
+
+/** Whether this booking can be reviewed, and the review already left (its customer only). */
+export function getBookingReview(bookingId: string, customerId: string) {
+  const b = db.select().from(bookings).where(eq(bookings.id, bookingId)).get();
+  if (!b || b.customerId !== customerId) throw new ReviewError('Booking not found.', 404);
+  const r = db.select().from(reviews).where(and(eq(reviews.orderId, bookingId), eq(reviews.revieweeType, 'provider'))).get();
+  return {
+    canReview: b.status === 'Completed',
+    review: r ? ({ rating: r.rating, comment: r.comment, createdAt: r.createdAt } satisfies OrderReview) : null,
+  };
+}
+
+/** Saves the customer's thumbs up or down (and optional comment) for the professional on a completed booking, once. */
+export async function submitBookingReview(bookingId: string, customerId: string, body: ReviewInput) {
+  const b = db.select().from(bookings).where(eq(bookings.id, bookingId)).get();
+  if (!b || b.customerId !== customerId) throw new ReviewError('Booking not found.', 404);
+  if (b.status !== 'Completed') throw new ReviewError('You can review a booking once the job is done.', 409);
+  const r = clean(body, 'professional');
+  if (!r) throw new ReviewError('Rate the professional with a thumbs up or down.');
+  try {
+    db.insert(reviews)
+      .values({ id: randomUUID(), orderId: bookingId, reviewerId: customerId, revieweeType: 'provider', revieweeId: b.providerId, ...r, createdAt: new Date() })
+      .run();
+  } catch {
+    // Reviewed already (or two taps at once): the unique index keeps only the first.
+    throw new ReviewError('You have already reviewed this booking.', 409);
+  }
+  const thumbs = r.rating === 'positive' ? 'a thumbs up' : 'a thumbs down';
+  await createNotification({
+    userId: b.providerId,
+    message: `A customer gave you ${thumbs} for booking ${bookingId.slice(0, 8).toUpperCase()}.${r.comment ? ` “${r.comment.length > 120 ? `${r.comment.slice(0, 117)}…` : r.comment}”` : ''}`,
+    category: 'Activity',
+    link: '/provider/dashboard#reviews',
+  });
+  return getBookingReview(bookingId, customerId);
 }
 
 export type ReviewSummary = { positive: number; total: number; percent: number | null };

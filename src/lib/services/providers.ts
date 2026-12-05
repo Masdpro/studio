@@ -2,6 +2,8 @@
  * Service businesses ("providers"): people customers book, kept apart from product stores.
  * A provider's id is the owner's account id, so one login can run a store and a service business.
  */
+import { parsePin } from '@/lib/shop-pin';
+import { reviewSummary, type ReviewSummary } from '@/lib/services/reviews';
 import { randomUUID } from 'crypto';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -16,7 +18,7 @@ export type Provider = typeof serviceProviders.$inferSelect;
 export type PortfolioItem = typeof servicePortfolio.$inferSelect;
 
 /** Fields a provider fills in at sign-up and on their profile. */
-export const PROVIDER_FIELDS = ['businessName', 'category', 'tagline', 'about', 'contactEmail', 'phone', 'streetAddress', 'area', 'city', 'imageUrl', 'since'] as const;
+export const PROVIDER_FIELDS = ['businessName', 'category', 'tagline', 'about', 'contactEmail', 'phone', 'streetAddress', 'area', 'city', 'imageUrl', 'since', 'latitude', 'longitude'] as const;
 export type ProviderInput = Partial<Record<(typeof PROVIDER_FIELDS)[number], unknown>>;
 
 const UPLOADED_IMAGE = /^\/api\/uploads\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/;
@@ -100,6 +102,10 @@ export function upsertProvider(userId: string, input: ProviderInput): Provider {
     patch.since = input.since === null || input.since === '' ? null : Number.isInteger(y) && y >= 1950 && y <= new Date().getFullYear() ? y : (() => { throw new BookingError('Enter the year you started, e.g. 2018.'); })();
   }
 
+  const pin = parsePin(input.latitude, input.longitude);
+  if ('error' in pin) throw new BookingError(pin.error);
+  if (pin.pin) Object.assign(patch, pin.pin);
+
   if (existing) {
     if (patch.businessName && patch.businessName !== existing.businessName) patch.slug = uniqueSlug(patch.businessName, userId);
     if (Object.keys(patch).length) db.update(serviceProviders).set(patch).where(eq(serviceProviders.id, userId)).run();
@@ -115,6 +121,8 @@ export function upsertProvider(userId: string, input: ProviderInput): Provider {
       about: patch.about ?? null,
       imageUrl: patch.imageUrl ?? null,
       since: patch.since ?? null,
+      latitude: patch.latitude ?? null,
+      longitude: patch.longitude ?? null,
     }).run();
   }
   return getProvider(userId)!;
@@ -167,6 +175,8 @@ export type PublicService = {
   durationMin: number;
   location: 'shop' | 'home' | 'either';
   callOutFee: number | null;
+  /** Takes a 40% deposit when booking; the rest at the end of the job. */
+  deposit: boolean;
   portfolioCount: number;
   cover: string | null; // first portfolio photo
 };
@@ -186,6 +196,13 @@ export type PublicProvider = {
   weeklyHours: WeeklyHours;
   nextFree: { at: number; label: string; today: boolean } | null;
   services: PublicService[];
+  /**
+   * Roughly where they work (rounded to about 500 m), for "how far" and "Nearby". The exact spot
+   * stays private: many professionals work from home, and only customers who book see the address.
+   */
+  near: { lat: number; lng: number } | null;
+  /** Thumbs up out of all reviews from finished bookings; percent is null until the first one. */
+  reviews: ReviewSummary;
 };
 
 /** The earliest free start for any of these services in the next week. */
@@ -201,6 +218,9 @@ function nextFreeSlot(serviceIds: string[], now: number): PublicProvider['nextFr
   }
   return null;
 }
+
+/** To the nearest 0.005° (about 550 m). */
+const roughly = (n: number) => Math.round(n * 200) / 200;
 
 function toPublic(p: Provider, now: number): PublicProvider {
   const list = bookableServices(p.id);
@@ -221,9 +241,11 @@ function toPublic(p: Provider, now: number): PublicProvider {
     instantBooking: settings.instantBooking,
     weeklyHours: settings.weeklyHours,
     nextFree: nextFreeSlot(ids, now),
+    reviews: reviewSummary('provider', p.id),
+    near: p.latitude != null && p.longitude != null ? { lat: roughly(p.latitude), lng: roughly(p.longitude) } : null,
     services: list.map((s) => {
       const mine = photos.filter((x) => x.serviceId === s.id);
-      return { id: s.id, name: s.name, description: s.description, price: s.price, priceFrom: s.priceFrom, durationMin: s.durationMin, location: s.location, callOutFee: s.callOutFee, portfolioCount: mine.length, cover: mine[0]?.imageUrl ?? null };
+      return { id: s.id, name: s.name, description: s.description, price: s.price, priceFrom: s.priceFrom, durationMin: s.durationMin, location: s.location, callOutFee: s.callOutFee, deposit: s.deposit, portfolioCount: mine.length, cover: mine[0]?.imageUrl ?? null };
     }),
   };
 }
@@ -291,11 +313,74 @@ export function providerSummary(providerId: string, now = Date.now()): ProviderS
     servicesWithoutPhotos: all.filter((s) => !s.paused && !photoCounts.get(s.id)).length,
     requests: mine.filter((b) => b.status === 'Requested').length,
     upcoming: mine
-      .filter((b) => (b.status === 'Confirmed' || b.status === 'Requested') && b.endsAt.getTime() > now)
+      .filter((b) => ['Scheduled', 'Confirmed', 'Requested'].includes(b.status) && b.endsAt.getTime() > now)
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
       .slice(0, 5)
       .map((b) => ({ id: b.id, serviceName: b.serviceName, startsAt: b.startsAt.getTime(), location: b.location, status: b.status })),
     completedThisMonth: mine.filter((b) => b.status === 'Completed' && b.updatedAt.getTime() >= monthStart).length,
     earnedThisMonth: Math.round(earned * 100) / 100,
+  };
+}
+
+// ---- Earnings ----
+
+export type ProviderEarnings = {
+  days: number;
+  earned: number; // paid into the wallet (after Closebuy's fee)
+  fees: number;
+  jobs: number;
+  noShows: number;
+  cancelled: number;
+  /** Money held for jobs still to do (what's been paid so far), and booked value not yet paid. */
+  held: number;
+  upcomingJobs: number;
+  repeatCustomers: number;
+  byDay: { date: string; earned: number }[];
+  byService: { name: string; jobs: number; earned: number }[];
+};
+
+/** A professional's last `days` days: earnings per day and per service, and money held for upcoming jobs. */
+export function providerEarnings(providerId: string, days = 30, now = Date.now()): ProviderEarnings {
+  const from = now - days * 86400_000;
+  const sales = db.select().from(walletTransactions)
+    .where(sql`${walletTransactions.userId} = ${providerId} AND ${walletTransactions.id} LIKE 'booking-sale:%' AND ${walletTransactions.createdAt} >= ${from}`)
+    .all();
+  const mine = db.select().from(bookingsTable).where(eq(bookingsTable.providerId, providerId)).all();
+  const closedIn = (b: (typeof mine)[number]) => b.updatedAt.getTime() >= from;
+  const byId = new Map(mine.map((b) => [b.id, b]));
+  const dayKey = (t: number) => new Date(t + 3600_000).toISOString().slice(0, 10); // Lagos date
+  const byDay = new Map<string, number>();
+  for (let i = days - 1; i >= 0; i--) byDay.set(dayKey(now - i * 86400_000), 0);
+  const byService = new Map<string, { jobs: number; earned: number }>();
+  let earned = 0, fees = 0;
+  for (const s of sales) {
+    earned += s.amount;
+    fees += s.fee ?? 0;
+    const k = dayKey(s.createdAt.getTime());
+    byDay.set(k, (byDay.get(k) ?? 0) + s.amount);
+    const b = s.orderId ? byId.get(s.orderId) : undefined;
+    const name = b?.serviceName ?? 'Other';
+    const row = byService.get(name) ?? { jobs: 0, earned: 0 };
+    row.earned += s.amount;
+    if (b?.status === 'Completed') row.jobs++;
+    byService.set(name, row);
+  }
+  const active = mine.filter((b) => ['Scheduled', 'Requested', 'Confirmed'].includes(b.status) && b.endsAt.getTime() > now);
+  const done = mine.filter((b) => b.status === 'Completed' && closedIn(b));
+  const customers = new Map<string, number>();
+  for (const b of mine.filter((x) => x.status === 'Completed')) customers.set(b.customerId, (customers.get(b.customerId) ?? 0) + 1);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return {
+    days,
+    earned: r2(earned),
+    fees: r2(fees),
+    jobs: done.length,
+    noShows: mine.filter((b) => b.status === 'NoShow' && closedIn(b)).length,
+    cancelled: mine.filter((b) => b.status === 'Cancelled' && closedIn(b)).length,
+    held: r2(active.reduce((t, b) => t + b.paid, 0)),
+    upcomingJobs: active.length,
+    repeatCustomers: [...customers.values()].filter((n) => n > 1).length,
+    byDay: [...byDay.entries()].map(([date, v]) => ({ date, earned: r2(v) })),
+    byService: [...byService.entries()].map(([name, v]) => ({ name, jobs: v.jobs, earned: r2(v.earned) })).sort((a, b) => b.earned - a.earned),
   };
 }

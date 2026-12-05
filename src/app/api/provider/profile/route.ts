@@ -3,6 +3,7 @@ import { getProvider, PROVIDER_FIELDS, upsertProvider } from '@/lib/services/pro
 import { bookingErrorResponse, providerOr401, readJson, signedInId } from '@/lib/booking-api';
 import { getUserRoles } from '@/lib/roles';
 import { startTradingRole } from '@/lib/verification';
+import { autoPinProvider } from '@/lib/services/shop-pins';
 
 /** The signed-in provider's business profile. */
 export async function GET() {
@@ -18,7 +19,9 @@ export async function PUT(request: Request) {
   const body = await readJson(request);
   const input = Object.fromEntries(PROVIDER_FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
   try {
-    return NextResponse.json({ provider: upsertProvider(v.id, input) });
+    upsertProvider(v.id, input);
+    await autoPinProvider(v.id); // no pin yet: place one from the address (a pin they set is kept)
+    return NextResponse.json({ provider: getProvider(v.id) });
   } catch (err) {
     return bookingErrorResponse(err);
   }
@@ -34,7 +37,9 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   const input = Object.fromEntries(PROVIDER_FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
   try {
-    const provider = upsertProvider(id, input);
+    upsertProvider(id, input);
+    await autoPinProvider(id);
+    const provider = getProvider(id);
     startTradingRole(id, body.phone, roles.some((r) => r === 'vendor' || r === 'delivery_agent'));
     return NextResponse.json({ provider }, { status: 201 });
   } catch (err) {

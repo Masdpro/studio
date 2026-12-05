@@ -16,15 +16,25 @@ export function ReviewScore({ summary, className }: { summary?: ReviewSummary | 
   );
 }
 
-/** A shop's score and its latest reviews with comments (the store page and the vendor's own Reviews tab). */
-export function ShopReviews({ vendorId, title = 'What customers say', emptyText = 'No reviews yet. Customers can review an order once they receive it.', limit = 20 }: { vendorId: string; title?: string; emptyText?: string; limit?: number }) {
+/**
+ * A score and the latest reviews with comments: a shop's (store page, the vendor's Reviews tab) or,
+ * with `providerId`, a professional's (their page and dashboard).
+ */
+export function ShopReviews({
+  vendorId,
+  providerId,
+  title = 'What customers say',
+  emptyText = 'No reviews yet. Customers can review an order once they receive it.',
+  limit = 20,
+}: { vendorId?: string; providerId?: string; title?: string; emptyText?: string; limit?: number }) {
   const [data, setData] = useState<{ summary: ReviewSummary; reviews: Review[] } | null>(null);
+  const url = providerId ? `/api/providers/${providerId}/reviews` : `/api/vendors/${vendorId}/reviews`;
   useEffect(() => {
-    fetch(`/api/vendors/${vendorId}/reviews?limit=${limit}`)
+    fetch(`${url}?limit=${limit}`)
       .then((r) => (r.ok ? r.json() : null))
       .then(setData)
       .catch(() => {});
-  }, [vendorId, limit]);
+  }, [url, limit]);
   if (!data) return null;
   const withWords = data.reviews.filter((r) => r.comment);
   return (

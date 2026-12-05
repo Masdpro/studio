@@ -1,11 +1,13 @@
 import { router, Stack } from 'expo-router';
-import { CalendarCheck, ChevronRight, Clock, Scissors, Store, Wallet } from 'lucide-react-native';
+import { BarChart3, CalendarCheck, ChevronRight, Clock, MessageSquare, Scissors, Store, Wallet } from 'lucide-react-native';
 import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
 import { ApprovalBanner, Stat } from '@/components/Stat';
+import { ReviewList, ReviewScore, type ReviewItem, type ReviewSummary } from '@/components/Reviews';
 import { Card, ErrorNote, ListItem, Loading, Row, Screen, Txt } from '@/components/ui';
 import { useRoleApproval } from '@/lib/business';
 import { when } from '@/lib/format';
 import { useGet } from '@/lib/query';
+import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 import { naira } from '@/lib/theme';
 
@@ -17,6 +19,8 @@ export default function ProHome() {
   const approval = useRoleApproval('provider');
   const q = useGet<{ summary: Summary }>(['pro-summary'], '/api/provider/summary', { refetchInterval: 30000 });
   const s = q.data?.summary;
+  const { user } = useSession();
+  const reviews = useGet<{ summary: ReviewSummary; reviews: ReviewItem[] }>(['provider-reviews', user?.id], user ? `/api/providers/${user.id}/reviews?limit=10` : null);
   const chev = <ChevronRight color={c.muted} size={18} />;
   const icon = (I: typeof Clock) => <I color={c.text} size={20} />;
   return (
@@ -44,11 +48,20 @@ export default function ProHome() {
           ) : null}
           {s.servicesWithoutPhotos ? <Txt side="book" muted size={13} style={{ marginTop: 12 }}>{s.servicesWithoutPhotos} service{s.servicesWithoutPhotos === 1 ? ' has' : 's have'} no photos yet. Customers book more when they can see your work.</Txt> : null}
           <Card side="book" style={{ marginTop: 16 }}>
+            <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+              <Txt side="book" weight="700" muted size={12}>YOUR REVIEWS</Txt>
+              <ReviewScore side="book" summary={reviews.data?.summary} />
+            </Row>
+            <ReviewList side="book" reviews={reviews.data?.reviews ?? []} empty={reviews.data?.summary.total ? 'No comments yet.' : 'No reviews yet. Customers can review you once you’ve entered their code at the end of a job.'} />
+          </Card>
+          <Card side="book" style={{ marginTop: 16 }}>
             <ListItem icon={icon(CalendarCheck)} title="Bookings" detail={s.requests ? `${s.requests} waiting for you` : 'Accept, finish and manage'} onPress={() => router.push('/pro/bookings')} right={chev} />
             <ListItem icon={icon(Scissors)} title="Services and photos" onPress={() => router.push('/pro/services')} right={chev} />
             <ListItem icon={icon(Clock)} title="Opening hours and days off" onPress={() => router.push('/pro/hours')} right={chev} />
             <ListItem icon={icon(Store)} title="Business details" onPress={() => router.push('/pro/profile')} right={chev} />
-            <ListItem icon={icon(Wallet)} title="Earnings and withdrawals" onPress={() => router.push('/withdraw')} right={chev} />
+            <ListItem icon={icon(BarChart3)} title="Earnings" detail="Per day and per service" onPress={() => router.push('/pro/earnings')} right={chev} />
+            <ListItem icon={icon(MessageSquare)} title="Messages" detail="Questions from customers" onPress={() => router.push('/messages')} right={chev} />
+            <ListItem icon={icon(Wallet)} title="Withdrawals" onPress={() => router.push('/withdraw')} right={chev} />
           </Card>
         </>
       ) : null}

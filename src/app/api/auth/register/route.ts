@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { parsePin } from '@/lib/shop-pin';
-import { autoPinVendor } from '@/lib/services/shop-pins';
+import { autoPinProvider, autoPinVendor } from '@/lib/services/shop-pins';
 import bcrypt from 'bcryptjs';
 import { db } from '@/db';
 import { users } from '@/db/schema';
@@ -110,6 +110,7 @@ export async function POST(request: Request) {
         if (err instanceof BookingError) return NextResponse.json({ error: err.message }, { status: 400 });
         throw err;
       }
+      await autoPinProvider(existing.id);
     }
     if (role === 'vendor' && profile) {
       const v = pick(profile, VENDOR_FIELDS) as Record<string, unknown>;
@@ -156,6 +157,7 @@ export async function POST(request: Request) {
     throw err;
   }
 
+  if (role === 'provider') await autoPinProvider(id);
   if (role === 'vendor' && profile) {
     const v = pick(profile, VENDOR_FIELDS) as Record<string, unknown>;
     if (typeof v.imageUrl !== 'string' || !/^\/api\/uploads\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(v.imageUrl)) delete v.imageUrl;

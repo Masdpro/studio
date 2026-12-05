@@ -47,7 +47,7 @@ export function ProductCard({ p, vendor, width, km }: { p: Product; vendor?: Ven
       <View style={{ paddingHorizontal: 4, paddingTop: 8, paddingBottom: 2 }}>
         <Txt size={13} weight="700" numberOfLines={2} side="shop">{p.name}</Txt>
         {vendor ? <Txt size={11} muted side="shop" numberOfLines={1}>{vendor.businessName}</Txt> : null}
-        {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{formatDistance(km)}{km <= FAR_KM ? ` · ${naira(deliveryFeeFrom(km))} delivery` : ' away'}</Txt> : null}
+        {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{formatDistance(km)} away</Txt> : null}
         <Row gap={6} style={{ marginTop: 3 }}>
           <Txt size={14} weight="800" side="shop" color={c.primary}>{naira(priceOf(p))}</Txt>
           {off ? <Txt size={11} muted side="shop" style={{ textDecorationLine: 'line-through' }}>{naira(p.price)}</Txt> : null}
@@ -67,7 +67,7 @@ export function ProviderBadge({ name, imageUrl, size = 52, side = 'book' }: { na
   );
 }
 
-export function ProviderCard({ p }: { p: PublicProvider }) {
+export function ProviderCard({ p, km }: { p: PublicProvider; km?: number }) {
   const c = useColors('book');
   const from = Math.min(...p.services.map((s) => s.price));
   const cover = p.services.find((s) => s.cover)?.cover;
@@ -85,7 +85,14 @@ export function ProviderCard({ p }: { p: PublicProvider }) {
           <Txt side="book" size={15} weight="800" numberOfLines={1} style={{ flexShrink: 1 }}>{p.businessName}</Txt>
           <BadgeCheck size={15} color={c.primary} />
         </Row>
-        <Txt side="book" size={12} muted numberOfLines={1}>{categoryLabel(p.category)} · {p.area}</Txt>
+        <Txt side="book" size={12} muted numberOfLines={1}>{categoryLabel(p.category)} · {km != null ? `${formatDistance(km)} · ` : ''}{p.area}</Txt>
+        {p.reviews?.total ? (
+          <Row gap={4}>
+            <ThumbsUp size={12} color={c.success} />
+            <Txt side="book" size={12} weight="700">{p.reviews.percent}%</Txt>
+            <Txt side="book" size={12} muted>({p.reviews.total})</Txt>
+          </Row>
+        ) : null}
         <Row gap={5}>
           <Clock size={12} color={c.muted} />
           <Txt side="book" size={12} muted numberOfLines={1}>{p.nextFree ? `Free ${p.nextFree.label}` : 'Fully booked this week'}</Txt>

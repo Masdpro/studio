@@ -29,7 +29,36 @@ export const RULES = {
   maxAheadDays: 30, // or more than 30 days ahead
   slotStepMin: 30,
   codeAttempts: 5,
+  depositShare: 0.4, // a deposit is 40% of the price; the rest is taken at the end of the job
+  repeatPayBeforeMs: 24 * 3600_000, // a repeat session is paid from the wallet 24 hours before...
+  repeatReleaseBeforeMs: 12 * 3600_000, // ...and released if still unpaid 12 hours before
+  repeatMaxSessions: 12,
+  repeatMaxAheadDays: 186, // about 6 months
 };
+
+export type Repeat = { every: 'week' | '2weeks' | 'month'; sessions: number };
+
+/** What's taken when a booking (or a repeat session) is paid: everything, or the 40% deposit. */
+export const upfrontFor = (total: number, deposit: boolean) => (deposit ? round2(total * RULES.depositShare) : round2(total));
+
+/** The start times of a repeat booking: the first, then every week, 2 weeks or month at the same Lagos time. */
+export function repeatStarts(first: number, repeat: Repeat): number[] {
+  const out = [first];
+  const date = lagosDate(first);
+  const clock = lagosClock24(first);
+  for (let i = 1; i < repeat.sessions; i++) {
+    if (repeat.every === 'month') {
+      const [y, m, d] = date.split('-').map(Number);
+      const target = new Date(Date.UTC(y, m - 1 + i, d));
+      if (target.getUTCDate() !== d) continue; // e.g. no 31st that month: skip it
+      out.push(lagosMoment(target.toISOString().slice(0, 10), clock));
+    } else {
+      out.push(first + i * (repeat.every === 'week' ? 7 : 14) * DAY_MS);
+    }
+  }
+  return out;
+}
+const lagosClock24 = (t: number) => new Date(t + 3600_000).toISOString().slice(11, 16);
 
 const DAY_MS = 86400_000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -120,7 +149,7 @@ export function isListedProvider(providerId: string): boolean {
 // ---- Services ----
 
 export type Service = typeof services.$inferSelect;
-export type ServiceInput = { name: string; description?: string | null; imageUrl?: string | null; price: number; priceFrom?: boolean; durationMin: number; location: 'shop' | 'home' | 'either'; callOutFee?: number | null; paused?: boolean };
+export type ServiceInput = { name: string; description?: string | null; imageUrl?: string | null; price: number; priceFrom?: boolean; durationMin: number; location: 'shop' | 'home' | 'either'; callOutFee?: number | null; deposit?: boolean; paused?: boolean };
 
 export const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 
@@ -153,6 +182,7 @@ function cleanServiceInput(input: Partial<ServiceInput>, partial: boolean): Part
     if (!Number.isFinite(fee) || fee < 0 || fee > 1_000_000) throw new BookingError('The call-out fee must be a number.');
     out.callOutFee = round2(fee);
   }
+  if (input.deposit !== undefined) out.deposit = !!input.deposit;
   if (input.paused !== undefined) out.paused = !!input.paused;
   return out;
 }
@@ -224,11 +254,11 @@ function peakOverlap(list: Busy[], start: number, end: number): number {
 }
 
 /** Why a start time can't be booked for this service, or null if it can. */
-function slotProblem(svc: Service, settings: ServiceSettings, start: number, now: number, exceptId?: string): string | null {
+function slotProblem(svc: Service, settings: ServiceSettings, start: number, now: number, exceptId?: string, aheadDays: number = RULES.maxAheadDays): string | null {
   const date = lagosDate(start);
   const end = start + svc.durationMin * 60_000;
   if (start < now + RULES.minNoticeMs) return 'Bookings must be at least 1 hour from now.';
-  if (start > now + RULES.maxAheadDays * DAY_MS) return `Bookings can be made up to ${RULES.maxAheadDays} days ahead.`;
+  if (start > now + aheadDays * DAY_MS) return `Bookings can be made up to ${aheadDays} days ahead.`;
   if (settings.daysOff.includes(date)) return 'The provider is closed that day.';
   const periods = settings.weeklyHours[String(weekday(date))] ?? [];
   const fits = periods.some(([o, c]) => start >= lagosMoment(date, o) && end <= lagosMoment(date, c));
@@ -289,8 +319,12 @@ function providerName(providerId: string): string {
   return db.select({ n: serviceProviders.businessName }).from(serviceProviders).where(eq(serviceProviders.id, providerId)).get()?.n ?? 'the provider';
 }
 
-/** Books a slot and takes payment from the customer's wallet, all or nothing. */
-export async function createBooking(input: { customerId: string; serviceId: string; startsAt: number; location?: 'shop' | 'home'; address?: string; note?: string; now?: number }): Promise<Booking> {
+/**
+ * Books a slot and takes payment from the customer's wallet, all or nothing: the full price, or the
+ * 40% deposit for services that take one. With `repeat`, the later sessions are reserved now
+ * ('Scheduled') and each is paid a day before; dates that aren't free are skipped (`skipped`).
+ */
+export async function createBooking(input: { customerId: string; serviceId: string; startsAt: number; location?: 'shop' | 'home'; address?: string; note?: string; repeat?: unknown; now?: number }): Promise<Booking & { skipped: number[]; sessions: number }> {
   const now = input.now ?? Date.now();
   const svc = getService(String(input.serviceId ?? ''));
   if (!svc || svc.paused || !isListedProvider(svc.providerId)) throw new BookingError('This service is no longer available.', 404);
@@ -303,69 +337,99 @@ export async function createBooking(input: { customerId: string; serviceId: stri
   if (location === 'home' && address.length < 5) throw new BookingError('Enter the address the provider should come to.');
   const startsAt = Number(input.startsAt);
   if (!Number.isFinite(startsAt) || startsAt % 60_000 !== 0) throw new BookingError('Choose a time.');
+  const repeat = parseRepeat(input.repeat);
 
   const settings = getServiceSettings(svc.providerId);
   const callOutFee = location === 'home' ? svc.callOutFee ?? 0 : 0;
   const total = round2(svc.price + callOutFee);
+  const upfront = upfrontFor(total, svc.deposit);
   const id = randomUUID();
   const status: BookingStatus = settings.instantBooking ? 'Confirmed' : 'Requested';
   const respondBy = status === 'Requested' ? new Date(Math.min(now + RULES.respondWithinMs, startsAt - RULES.respondBeforeStartMs)) : null;
+  const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) || null : null;
+  const row = (bookingId: string, start: number, st: BookingStatus, paid: number) => ({
+    id: bookingId,
+    serviceId: svc.id,
+    providerId: svc.providerId,
+    customerId: input.customerId,
+    serviceName: svc.name,
+    startsAt: new Date(start),
+    endsAt: new Date(start + svc.durationMin * 60_000),
+    location,
+    address: location === 'home' ? address : null,
+    note,
+    price: svc.price,
+    callOutFee,
+    total,
+    paid,
+    deposit: svc.deposit,
+    seriesId: repeat ? id : null,
+    status: st,
+    respondBy: st === 'Requested' ? respondBy : null,
+    completionCode: newCode(),
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  });
+  const skipped: number[] = [];
+  let sessions = 1;
 
-  // One synchronous transaction: the free-slot check, the booking and the payment can't interleave with another booking.
+  // One synchronous transaction: the free-slot checks, the bookings and the payment can't interleave with another booking.
   try {
     db.transaction((tx) => {
       const problem = slotProblem(svc, settings, startsAt, now);
       if (problem) throw new BookingError(problem, 409, 'SLOT_TAKEN');
-      tx.insert(bookings).values({
-        id,
-        serviceId: svc.id,
-        providerId: svc.providerId,
-        customerId: input.customerId,
-        serviceName: svc.name,
-        startsAt: new Date(startsAt),
-        endsAt: new Date(startsAt + svc.durationMin * 60_000),
-        location,
-        address: location === 'home' ? address : null,
-        note: typeof input.note === 'string' ? input.note.trim().slice(0, 500) || null : null,
-        price: svc.price,
-        callOutFee,
-        total,
-        status,
-        respondBy,
-        completionCode: newCode(),
-        createdAt: new Date(now),
-        updatedAt: new Date(now),
-      }).run();
-      applyEntry(tx, { id: `booking:${id}`, userId: input.customerId, type: 'purchase', amount: -total, requireFunds: true, orderId: id, description: `Booking · ${svc.name} with ${providerName(svc.providerId)} · ${whenLabel(startsAt)}` });
+      tx.insert(bookings).values(row(id, startsAt, status, upfront)).run();
+      applyEntry(tx, { id: `booking:${id}`, userId: input.customerId, type: 'purchase', amount: -upfront, requireFunds: true, orderId: id, description: `Booking · ${svc.name} with ${providerName(svc.providerId)} · ${whenLabel(startsAt)}${svc.deposit ? ' (40% deposit)' : ''}` });
+      if (repeat) {
+        for (const start of repeatStarts(startsAt, repeat).slice(1)) {
+          if (slotProblem(svc, settings, start, now, undefined, RULES.repeatMaxAheadDays)) {
+            skipped.push(start);
+            continue;
+          }
+          tx.insert(bookings).values(row(randomUUID(), start, 'Scheduled', 0)).run();
+          sessions++;
+        }
+      }
     });
   } catch (err) {
     if (err instanceof InsufficientFundsError) {
-      throw new BookingError('Your wallet balance is too low for this booking.', 402, 'INSUFFICIENT_FUNDS', { balance: err.balance, needed: total, shortfall: round2(total - err.balance) });
+      throw new BookingError('Your wallet balance is too low for this booking.', 402, 'INSUFFICIENT_FUNDS', { balance: err.balance, needed: upfront, shortfall: round2(upfront - err.balance) });
     }
     throw err;
   }
 
   const when = whenLabel(startsAt);
+  const series = sessions > 1 ? ` It repeats ${repeatWord(repeat!)} (${sessions} sessions); each later one is paid from your wallet a day before.` : '';
   await createNotification({
     userId: svc.providerId,
     message: status === 'Requested'
-      ? `New booking request: ${svc.name}, ${when}. Accept or decline before ${lagosClock(respondBy!.getTime())}.`
-      : `New booking: ${svc.name}, ${when}${location === 'home' ? ' (home visit)' : ''}.`,
+      ? `New booking request: ${svc.name}, ${when}${sessions > 1 ? `, repeating ${repeatWord(repeat!)} (${sessions} sessions)` : ''}. Accept or decline before ${lagosClock(respondBy!.getTime())}.`
+      : `New booking: ${svc.name}, ${when}${location === 'home' ? ' (home visit)' : ''}${sessions > 1 ? `, repeating ${repeatWord(repeat!)} (${sessions} sessions)` : ''}.`,
     category: 'Activity',
     link: '/provider/bookings',
     iconName: 'CalendarCheck',
   });
   await createNotification({
     userId: input.customerId,
-    message: status === 'Requested'
-      ? `Booking request sent: ${svc.name}, ${when}. ${naira(total)} is held until ${providerName(svc.providerId)} accepts; you're refunded if they don't.`
-      : `Booked: ${svc.name}, ${when}. Show your code to the provider when the job is done.`,
+    message: (status === 'Requested'
+      ? `Booking request sent: ${svc.name}, ${when}. ${naira(upfront)} is held until ${providerName(svc.providerId)} accepts; you're refunded if they don't.`
+      : `Booked: ${svc.name}, ${when}. Show your code to the provider when the job is done.`) + (svc.deposit ? ` You paid a ${naira(upfront)} deposit; the other ${naira(round2(total - upfront))} is taken from your wallet at the end.` : '') + series,
     category: 'Transaction',
     link: '/bookings',
     iconName: 'CalendarCheck',
   });
-  return getBooking(id)!;
+  return { ...getBooking(id)!, skipped, sessions };
 }
+
+function parseRepeat(v: unknown): Repeat | null {
+  if (v == null || v === '' || v === false) return null;
+  const r = v as Partial<Repeat>;
+  if (!r || !['week', '2weeks', 'month'].includes(r.every as string)) throw new BookingError('Choose how often it repeats.');
+  const n = Number(r.sessions);
+  if (!Number.isInteger(n) || n < 2 || n > RULES.repeatMaxSessions) throw new BookingError(`A repeat booking has 2 to ${RULES.repeatMaxSessions} sessions.`);
+  return { every: r.every as Repeat['every'], sessions: n };
+}
+const repeatWord = (r: Repeat) => (r.every === 'week' ? 'every week' : r.every === '2weeks' ? 'every 2 weeks' : 'every month');
 
 type MoneyOutcome = { refund: number; providerKeeps: number };
 
@@ -392,7 +456,7 @@ async function finish(b: Booking, to: BookingStatus, actor: BookingActor | undef
 }
 
 function statusWord(s: BookingStatus): string {
-  return { Requested: 'requested', Confirmed: 'confirmed', Completed: 'completed', Declined: 'declined', Expired: 'not answered in time', Cancelled: 'cancelled', NoShow: 'no-show' }[s];
+  return { Scheduled: 'repeat session', Requested: 'requested', Confirmed: 'confirmed', Completed: 'completed', Declined: 'declined', Expired: 'not answered in time', Cancelled: 'cancelled', NoShow: 'no-show' }[s];
 }
 
 function mustOwn(b: Booking | undefined, who: 'customer' | 'provider', userId: string): Booking {
@@ -412,16 +476,36 @@ export async function acceptBooking(providerId: string, id: string, now = Date.n
 
 export async function declineBooking(providerId: string, id: string, reason?: string) {
   const b = mustOwn(getBooking(id), 'provider', providerId);
-  await finish(b, 'Declined', 'provider', { refund: b.total, providerKeeps: 0 }, { reason });
-  await createNotification({ userId: b.customerId, message: `${providerName(b.providerId)} couldn't take your booking for ${b.serviceName}. ${naira(b.total)} is back in your wallet.`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
+  await finish(b, 'Declined', 'provider', { refund: b.paid, providerKeeps: 0 }, { reason });
+  const dropped = await dropUnpaidSessions(b);
+  await createNotification({ userId: b.customerId, message: `${providerName(b.providerId)} couldn't take your booking for ${b.serviceName}. ${naira(b.paid)} is back in your wallet.${dropped ? ` The ${dropped} later repeat session${dropped === 1 ? ' was' : 's were'} cancelled too.` : ''}`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
   return getBooking(id)!;
 }
 
 /** What a customer cancelling now would get back. */
 export function customerCancelTerms(b: Booking, now = Date.now()): MoneyOutcome & { late: boolean } {
   const late = b.status === 'Confirmed' && !b.movedByProvider && b.startsAt.getTime() - now < RULES.freeCancelMs;
-  const providerKeeps = late ? round2(b.total * RULES.lateCancelProviderShare) : 0;
-  return { late, providerKeeps, refund: round2(b.total - providerKeeps) };
+  const providerKeeps = late ? round2(b.paid * RULES.lateCancelProviderShare) : 0;
+  return { late, providerKeeps, refund: round2(b.paid - providerKeeps) };
+}
+
+/**
+ * The later sessions of a repeat booking that haven't been paid yet are cancelled (nothing to
+ * refund) when the series can't go ahead: the first request was declined or lapsed.
+ */
+async function dropUnpaidSessions(first: Booking): Promise<number> {
+  if (!first.seriesId || first.id !== first.seriesId) return 0; // only when the first session falls through
+  const later = db.select().from(bookings).where(and(eq(bookings.seriesId, first.seriesId), eq(bookings.status, 'Scheduled'))).all();
+  let n = 0;
+  for (const b of later) {
+    try {
+      await finish(b, 'Cancelled', undefined, { refund: 0, providerKeeps: 0 }, { reason: 'The first booking of the series did not go ahead.' });
+      n++;
+    } catch (err) {
+      if (!(err instanceof BookingError)) throw err;
+    }
+  }
+  return n;
 }
 
 export async function cancelBooking(actor: 'customer' | 'provider' | 'admin', userId: string, id: string, opts: { reason?: string; now?: number } = {}) {
@@ -432,17 +516,42 @@ export async function cancelBooking(actor: 'customer' | 'provider' | 'admin', us
   if (actor !== 'customer' && b.startsAt.getTime() < now && b.status === 'Confirmed' && actor === 'provider') {
     throw new BookingError('This booking has already started. Mark it as a no-show or ask support to settle it.', 409);
   }
-  const money = actor === 'customer' ? customerCancelTerms(b, now) : { refund: b.total, providerKeeps: 0 };
+  const money = actor === 'customer' ? customerCancelTerms(b, now) : { refund: b.paid, providerKeeps: 0 };
   await finish(b, 'Cancelled', actor, money, { reason: opts.reason });
   const when = whenLabel(b.startsAt.getTime());
   if (actor === 'customer') {
     await createNotification({ userId: b.providerId, message: `Booking cancelled by the customer: ${b.serviceName}, ${when}.${money.providerKeeps ? ` You keep ${naira(money.providerKeeps)} (late cancellation).` : ''}`, category: 'Activity', link: '/provider/bookings', iconName: 'CalendarX' });
   } else {
-    await createNotification({ userId: b.customerId, message: `Your booking for ${b.serviceName} (${when}) was cancelled by ${actor === 'provider' ? providerName(b.providerId) : 'Closebuy support'}. ${naira(b.total)} is back in your wallet.`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
+    await createNotification({ userId: b.customerId, message: `Your booking for ${b.serviceName} (${when}) was cancelled by ${actor === 'provider' ? providerName(b.providerId) : 'Closebuy support'}.${b.paid ? ` ${naira(b.paid)} is back in your wallet.` : ''}`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
     if (actor === 'admin') await createNotification({ userId: b.providerId, message: `Closebuy support cancelled a booking: ${b.serviceName}, ${when}. Reason: ${opts.reason}`, category: 'Activity', link: '/provider/bookings', iconName: 'CalendarX' });
     else log.info('Provider cancelled a booking', { area: 'bookings', bookingId: b.id, providerId: b.providerId });
   }
   return { booking: getBooking(id)!, ...money };
+}
+
+/** This session and the later ones in its repeat series that are still upcoming. */
+export function seriesFrom(b: Booking): Booking[] {
+  if (!b.seriesId) return [b];
+  return db.select().from(bookings)
+    .where(and(eq(bookings.seriesId, b.seriesId), inArray(bookings.status, [...BOOKING_ACTIVE])))
+    .orderBy(asc(bookings.startsAt))
+    .all()
+    .filter((x) => x.startsAt.getTime() >= b.startsAt.getTime());
+}
+
+/** The customer cancels this session and every later one in its repeat series (each on its own terms). */
+export async function cancelRestOfSeries(customerId: string, id: string, now = Date.now()) {
+  const b = mustOwn(getBooking(id), 'customer', customerId);
+  if (!b.seriesId) return { cancelled: 1, ...(await cancelBooking('customer', customerId, id, { now })) };
+  const rest = seriesFrom(b);
+  let refund = 0, providerKeeps = 0, cancelled = 0;
+  for (const x of rest) {
+    const r = await cancelBooking('customer', customerId, x.id, { now });
+    refund = round2(refund + r.refund);
+    providerKeeps = round2(providerKeeps + r.providerKeeps);
+    cancelled++;
+  }
+  return { cancelled, refund, providerKeeps, booking: getBooking(id)! };
 }
 
 /** Moves a booking to another free time. Customers can do this until 24 hours before; providers any time before it starts. */
@@ -485,19 +594,44 @@ export async function completeBooking(providerId: string, id: string, typed: unk
     const left = RULES.codeAttempts - b.codeAttempts - 1;
     throw new BookingError(left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes for this booking. Ask the customer to contact Closebuy support.', 400);
   }
-  const { providerShare } = await finish(b, 'Completed', 'provider', { refund: 0, providerKeeps: b.total });
+  const paid = takeRest(b);
+  if (paid === null) {
+    const rest = round2(b.total - b.paid);
+    await createNotification({ userId: b.customerId, message: `${providerName(b.providerId)} is finishing your ${b.serviceName}, but your wallet is short of the ${naira(rest)} still to pay. Top up, then let them enter your code again.`, category: 'Transaction', link: '/wallet', iconName: 'Wallet' });
+    throw new BookingError(`The customer's wallet doesn't have the ${naira(rest)} still to pay. We've asked them to top up; enter the code again once they have.`, 402, 'CUSTOMER_SHORT');
+  }
+  const { providerShare } = await finish({ ...b, paid }, 'Completed', 'provider', { refund: 0, providerKeeps: paid });
   await createNotification({ userId: providerId, message: `${naira(providerShare)} for ${b.serviceName} is now in your wallet.`, category: 'Transaction', link: '/wallet', iconName: 'Wallet' });
   await createNotification({ userId: b.customerId, message: `Your ${b.serviceName} booking is complete. Thanks for using Closebuy!`, category: 'Activity', link: '/bookings', iconName: 'CalendarCheck' });
   return getBooking(id)!;
+}
+
+/**
+ * After a deposit, takes the rest of the price from the customer's wallet (once). Returns what has
+ * now been paid in all, or null if the wallet doesn't have enough.
+ */
+function takeRest(b: Booking): number | null {
+  const rest = round2(b.total - b.paid);
+  if (rest <= 0) return b.paid;
+  try {
+    db.transaction((tx) => {
+      applyEntry(tx, { id: `booking-rest:${b.id}`, userId: b.customerId, type: 'purchase', amount: -rest, requireFunds: true, orderId: b.id, description: `Booking · ${b.serviceName} · rest after deposit` });
+      tx.update(bookings).set({ paid: b.total, updatedAt: new Date() }).where(eq(bookings.id, b.id)).run();
+    });
+    return b.total;
+  } catch (err) {
+    if (err instanceof InsufficientFundsError) return null;
+    throw err;
+  }
 }
 
 export async function markNoShow(providerId: string, id: string, now = Date.now()) {
   const b = mustOwn(getBooking(id), 'provider', providerId);
   if (b.status !== 'Confirmed') throw new BookingError('Only confirmed bookings can be marked as a no-show.', 409);
   if (now < b.startsAt.getTime() + RULES.noShowAfterMs) throw new BookingError('You can mark a no-show 15 minutes after the start time.', 409);
-  const providerKeeps = round2(b.total * RULES.lateCancelProviderShare);
-  await finish(b, 'NoShow', 'provider', { refund: round2(b.total - providerKeeps), providerKeeps });
-  await createNotification({ userId: b.customerId, message: `You were marked as not turning up for ${b.serviceName} (${whenLabel(b.startsAt.getTime())}). ${naira(round2(b.total - providerKeeps))} is back in your wallet; the provider kept 50%. Contact support if this is wrong.`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
+  const providerKeeps = round2(b.paid * RULES.lateCancelProviderShare);
+  await finish(b, 'NoShow', 'provider', { refund: round2(b.paid - providerKeeps), providerKeeps });
+  await createNotification({ userId: b.customerId, message: `You were marked as not turning up for ${b.serviceName} (${whenLabel(b.startsAt.getTime())}). ${naira(round2(b.paid - providerKeeps))} is back in your wallet; the provider kept 50%. Contact support if this is wrong.`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
   return getBooking(id)!;
 }
 
@@ -506,14 +640,20 @@ export async function adminComplete(id: string, reason: string) {
   const b = getBooking(id);
   if (!b) throw new BookingError('Booking not found.', 404);
   if (!reason?.trim()) throw new BookingError('Give a reason.');
-  const { providerShare } = await finish(b, 'Completed', 'admin', { refund: 0, providerKeeps: b.total }, { reason });
+  // Take any rest after a deposit if the wallet has it; otherwise the provider gets what was paid.
+  const paid = takeRest(b) ?? b.paid;
+  const { providerShare } = await finish({ ...b, paid }, 'Completed', 'admin', { refund: 0, providerKeeps: paid }, { reason });
   await createNotification({ userId: b.providerId, message: `Closebuy support closed your booking for ${b.serviceName}: ${naira(providerShare)} is now in your wallet.`, category: 'Transaction', link: '/wallet', iconName: 'Wallet' });
   return getBooking(id)!;
 }
 
 // ---- Lists ----
 
-export type BookingView = Booking & { providerName?: string; providerSlug?: string; providerAddress?: string; customerName?: string; customerPhone?: string | null; canCancelFree?: boolean; completionCode?: string };
+export type BookingView = Booking & {
+  /** Still to pay: the rest after a deposit (taken at the end), or a whole repeat session not paid yet. */
+  due?: number;
+  /** For a repeat session not paid yet: when it will be taken from the wallet. */
+  payAt?: number | null; providerName?: string; providerSlug?: string; providerAddress?: string; customerName?: string; customerPhone?: string | null; canCancelFree?: boolean; completionCode?: string };
 
 export function bookingsForCustomer(customerId: string, now = Date.now()): BookingView[] {
   const rows = db.select().from(bookings).where(eq(bookings.customerId, customerId)).orderBy(desc(bookings.startsAt)).limit(200).all();
@@ -526,6 +666,8 @@ export function bookingsForCustomer(customerId: string, now = Date.now()): Booki
       return { providerSlug: p?.slug ?? '', providerAddress: p ? `${p.street}, ${p.area}, ${p.city}` : '' };
     })(),
     canCancelFree: !customerCancelTerms(b, now).late,
+    due: round2(b.total - b.paid),
+    payAt: b.status === 'Scheduled' ? b.startsAt.getTime() - RULES.repeatPayBeforeMs : null,
     // The code is only for the customer to show at the end of the job.
     completionCode: b.status === 'Confirmed' ? b.completionCode : '',
   }));
@@ -544,22 +686,24 @@ export function bookingsForProvider(providerId: string): BookingView[] {
 /** For support: every booking that hasn't been closed, oldest first, plus the latest closed ones. */
 export function bookingsForAdmin(): BookingView[] {
   const open = db.select().from(bookings).where(inArray(bookings.status, [...BOOKING_ACTIVE])).orderBy(asc(bookings.startsAt)).limit(300).all();
-  const closed = db.select().from(bookings).where(sql`${bookings.status} NOT IN ('Requested','Confirmed')`).orderBy(desc(bookings.updatedAt)).limit(100).all();
+  const closed = db.select().from(bookings).where(sql`${bookings.status} NOT IN ('Scheduled','Requested','Confirmed')`).orderBy(desc(bookings.updatedAt)).limit(100).all();
   return [...open, ...closed].map((b) => ({ ...b, completionCode: '', providerName: providerName(b.providerId) }));
 }
 
 // ---- Timers ----
 
 /** Lapses unanswered requests and sends reminders. Safe to run as often as you like. */
-export async function runBookingJobs(now = Date.now()): Promise<{ expired: number; reminders: number }> {
+export async function runBookingJobs(now = Date.now()): Promise<{ expired: number; reminders: number; charged: number; released: number }> {
   let expired = 0;
   let reminders = 0;
+  const { charged, released } = await chargeRepeatSessions(now);
   const lapsed = db.select().from(bookings).where(and(eq(bookings.status, 'Requested'), lt(bookings.respondBy, new Date(now)))).all();
   for (const b of lapsed) {
     try {
-      await finish(b, 'Expired', undefined, { refund: b.total, providerKeeps: 0 });
+      await finish(b, 'Expired', undefined, { refund: b.paid, providerKeeps: 0 });
       expired++;
-      await createNotification({ userId: b.customerId, message: `${providerName(b.providerId)} didn't answer your booking request for ${b.serviceName} in time. ${naira(b.total)} is back in your wallet.`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
+      const dropped = await dropUnpaidSessions(b);
+      await createNotification({ userId: b.customerId, message: `${providerName(b.providerId)} didn't answer your booking request for ${b.serviceName} in time. ${naira(b.paid)} is back in your wallet.${dropped ? ` The ${dropped} later repeat session${dropped === 1 ? ' was' : 's were'} cancelled too.` : ''}`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
       await createNotification({ userId: b.providerId, message: `A booking request lapsed because it wasn't answered in time: ${b.serviceName}, ${whenLabel(b.startsAt.getTime())}.`, category: 'Activity', link: '/provider/bookings', iconName: 'CalendarX' });
     } catch (err) {
       if (!(err instanceof BookingError)) throw err;
@@ -578,7 +722,61 @@ export async function runBookingJobs(now = Date.now()): Promise<{ expired: numbe
     await createNotification({ userId: b.customerId, message: `Reminder: ${b.serviceName} ${when}, ${place}.`, category: 'Activity', link: '/bookings', iconName: 'Bell' });
     await createNotification({ userId: b.providerId, message: `Reminder: ${b.serviceName} ${when}${b.location === 'home' ? ` (home visit: ${b.address})` : ''}.`, category: 'Activity', link: '/provider/bookings', iconName: 'Bell' });
   }
-  return { expired, reminders };
+  return { expired, reminders, charged, released };
+}
+
+/**
+ * Repeat sessions: from 24 hours before, take payment (the full price or the deposit) from the
+ * customer's wallet. If it's short, remind them once; at 12 hours before, release the time.
+ */
+async function chargeRepeatSessions(now: number): Promise<{ charged: number; released: number }> {
+  let charged = 0;
+  let released = 0;
+  const due = db.select().from(bookings)
+    .where(and(eq(bookings.status, 'Scheduled'), lt(bookings.startsAt, new Date(now + RULES.repeatPayBeforeMs))))
+    .all();
+  for (const b of due) {
+    const left = b.startsAt.getTime() - now;
+    const upfront = upfrontFor(b.total, b.deposit);
+    if (left <= RULES.repeatReleaseBeforeMs) {
+      try {
+        await finish(b, 'Cancelled', undefined, { refund: 0, providerKeeps: 0 }, { reason: 'Not paid in time.' });
+        released++;
+        await createNotification({ userId: b.customerId, message: `Your repeat session for ${b.serviceName} (${whenLabel(b.startsAt.getTime())}) was released because your wallet didn't have ${naira(upfront)} in time. Your other sessions are still booked.`, category: 'Activity', link: '/bookings', iconName: 'CalendarX' });
+        await createNotification({ userId: b.providerId, message: `A repeat session wasn't paid in time, so the time is free again: ${b.serviceName}, ${whenLabel(b.startsAt.getTime())}.`, category: 'Activity', link: '/provider/bookings', iconName: 'CalendarX' });
+      } catch (err) {
+        if (!(err instanceof BookingError)) throw err;
+      }
+      continue;
+    }
+    // Accepted series (or providers who confirm straight away) are confirmed once paid; otherwise it's a request again.
+    const accepted = getServiceSettings(b.providerId).instantBooking ||
+      !!db.select({ id: bookings.id }).from(bookings).where(and(eq(bookings.seriesId, b.seriesId ?? ''), inArray(bookings.status, ['Confirmed', 'Completed', 'NoShow']))).get();
+    const to: BookingStatus = accepted ? 'Confirmed' : 'Requested';
+    try {
+      let moved = false;
+      db.transaction((tx) => {
+        const res = tx.update(bookings)
+          .set({ status: to, paid: upfront, respondBy: to === 'Requested' ? new Date(Math.min(now + RULES.respondWithinMs, b.startsAt.getTime() - RULES.respondBeforeStartMs)) : null, updatedAt: new Date(now) })
+          .where(and(eq(bookings.id, b.id), eq(bookings.status, 'Scheduled')))
+          .run();
+        if (res.changes !== 1) return;
+        applyEntry(tx, { id: `booking:${b.id}`, userId: b.customerId, type: 'purchase', amount: -upfront, requireFunds: true, orderId: b.id, description: `Booking · ${b.serviceName} (repeat) · ${whenLabel(b.startsAt.getTime())}${b.deposit ? ' (40% deposit)' : ''}` });
+        moved = true;
+      });
+      if (!moved) continue;
+      charged++;
+      await createNotification({ userId: b.customerId, message: `${naira(upfront)} was taken from your wallet for your repeat session: ${b.serviceName}, ${whenLabel(b.startsAt.getTime())}.`, category: 'Transaction', link: '/bookings', iconName: 'Wallet' });
+      if (to === 'Requested') await createNotification({ userId: b.providerId, message: `Repeat booking request: ${b.serviceName}, ${whenLabel(b.startsAt.getTime())}. Accept or decline.`, category: 'Activity', link: '/provider/bookings', iconName: 'CalendarCheck' });
+    } catch (err) {
+      if (!(err instanceof InsufficientFundsError)) throw err;
+      const claimed = db.update(bookings).set({ payReminded: true }).where(and(eq(bookings.id, b.id), eq(bookings.payReminded, false))).run();
+      if (claimed.changes === 1) {
+        await createNotification({ userId: b.customerId, message: `Top up ${naira(upfront)} to keep your repeat session: ${b.serviceName}, ${whenLabel(b.startsAt.getTime())}. If your wallet is still short 12 hours before, the time is released.`, category: 'Transaction', link: '/wallet', iconName: 'Wallet' });
+      }
+    }
+  }
+  return { charged, released };
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;

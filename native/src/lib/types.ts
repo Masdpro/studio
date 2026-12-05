@@ -103,6 +103,8 @@ export type PublicService = {
   durationMin: number;
   location: 'shop' | 'home' | 'either';
   callOutFee: number | null;
+  /** 40% when booking, the rest at the end of the job. */
+  deposit?: boolean;
   portfolioCount: number;
   cover: string | null;
 };
@@ -122,6 +124,10 @@ export type PublicProvider = {
   weeklyHours: unknown;
   nextFree: { at: number; label: string; today: boolean } | null;
   services: PublicService[];
+  /** Roughly where they work (about 500 m), for distance. */
+  near?: { lat: number; lng: number } | null;
+  /** Thumbs-up score from finished bookings. */
+  reviews?: { positive: number; total: number; percent: number | null };
 };
 
 export type Catalog = { products: Product[]; vendors: Vendor[]; markets: Market[]; branches: Branch[]; providers: PublicProvider[] };
@@ -131,5 +137,5 @@ export type Notification = { id: string; message: string; createdAt: string; rea
 export type Errand = { id: string; itemsDescription: string; preferredStore?: string; deliveryAddress: string; status: string; createdAt: string; finalTotalCost?: number; estimatedTotalItemCost?: number; deliveryFee?: number };
 
 
-export type ProService = { id: string; name: string; description: string | null; price: number; priceFrom: boolean; durationMin: number; location: 'shop' | 'home' | 'either'; callOutFee: number | null; paused: boolean; portfolio: { id: string; imageUrl: string; caption: string | null }[] };
+export type ProService = { id: string; name: string; description: string | null; price: number; priceFrom: boolean; durationMin: number; location: 'shop' | 'home' | 'either'; callOutFee: number | null; deposit?: boolean; paused: boolean; portfolio: { id: string; imageUrl: string; caption: string | null }[] };
 

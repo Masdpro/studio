@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, ChefHat, Clock, Dumbbell, GraduationCap, Home, MapPin, Scissors, Shirt, Smartphone, Sparkles, Zap } from 'lucide-react';
+import { Camera, ChefHat, Clock, Dumbbell, GraduationCap, Home, MapPin, Scissors, Shirt, Smartphone, Sparkles, ThumbsUp, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { lagosClock, naira } from '@/lib/booking-time';
 import { categoryLabel, hueFor, initials } from '@/lib/service-categories';
 import type { PublicProvider, PublicService } from '@/lib/services/providers';
+import { formatDistance } from '@/lib/shop-distance';
 
 export type { PublicProvider, PublicService };
 
@@ -62,7 +63,7 @@ export const coverStyle = (name: string, strength = 0.9) => {
   return { backgroundImage: `radial-gradient(110% 120% at 0% 0%, hsl(${hue} 55% 32% / ${strength}), transparent 65%), radial-gradient(70% 90% at 100% 0%, hsl(220 20% 90% / 0.06), transparent 70%), linear-gradient(135deg, hsl(228 22% 13%), hsl(228 26% 8%))` };
 };
 
-export function ProviderCard({ p }: { p: PublicProvider }) {
+export function ProviderCard({ p, km }: { p: PublicProvider; km?: number }) {
   const Icon = categoryIcon(p.category);
   return (
     <Link href={`/services/p/${p.slug}`} className="svc-card group block overflow-hidden rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -78,8 +79,9 @@ export function ProviderCard({ p }: { p: PublicProvider }) {
           {p.tagline && <p className="text-sm text-muted-foreground">{p.tagline}</p>}
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{p.area}</span>
+          <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{km != null ? `${formatDistance(km)} · ${p.area}` : p.area}</span>
           <span>{where(p)}</span>
+          {p.reviews?.total ? <span className="flex items-center gap-1 text-foreground"><ThumbsUp className="h-3 w-3 text-green-500" />{p.reviews.percent}% ({p.reviews.total})</span> : null}
         </div>
         <div className="flex items-end justify-between border-t border-border/70 pt-3">
           <div>

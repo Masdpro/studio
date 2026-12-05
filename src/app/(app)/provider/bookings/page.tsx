@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck, Clock, Home, Loader2, Phone, Settings, Store, User } from 'lucide-react';
+import { CalendarCheck, Clock, Home, Loader2, MessageSquare, Phone, Settings, Store, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -22,7 +22,7 @@ const CODE_RULES = { code: rules.digits(4, "the customer's code") };
 
 type Booking = {
   id: string; serviceId: string; providerId: string; serviceName: string; startsAt: string; endsAt: string; location: 'shop' | 'home'; address: string | null;
-  note: string | null; total: number; status: string; respondBy: string | null; customerName: string; customerPhone: string | null; cancelReason: string | null;
+  note: string | null; total: number; paid: number; deposit: boolean; seriesId: string | null; status: string; respondBy: string | null; customerName: string; customerPhone: string | null; cancelReason: string | null;
 };
 
 /** A service provider's bookings: requests to answer, today's and upcoming appointments by day, and past ones. */
@@ -64,8 +64,9 @@ export default function ProviderBookingsPage() {
   const groups = useMemo(() => {
     const l = list ?? [];
     const requests = l.filter((b) => b.status === 'Requested');
-    const confirmed = l.filter((b) => b.status === 'Confirmed');
-    const past = l.filter((b) => !['Requested', 'Confirmed'].includes(b.status)).sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt));
+    // Repeat sessions not paid yet are shown on their day too, marked as such.
+    const confirmed = l.filter((b) => b.status === 'Confirmed' || b.status === 'Scheduled');
+    const past = l.filter((b) => !['Scheduled', 'Requested', 'Confirmed'].includes(b.status)).sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt));
     const byDay = new Map<string, Booking[]>();
     for (const b of confirmed) {
       const d = lagosDate(new Date(b.startsAt).getTime());
@@ -90,8 +91,14 @@ export default function ProviderBookingsPage() {
             </div>
             <BookingStatusBadge status={b.status} />
           </div>
-          <p className="flex items-center gap-1 text-muted-foreground">{b.location === 'home' ? <Home className="h-3.5 w-3.5" /> : <Store className="h-3.5 w-3.5" />}{b.location === 'home' ? `Home visit: ${b.address}` : 'At your place of work'} · {naira(b.total)}</p>
+          <p className="flex items-center gap-1 text-muted-foreground">{b.location === 'home' ? <Home className="h-3.5 w-3.5" /> : <Store className="h-3.5 w-3.5" />}{b.location === 'home' ? `Home visit: ${b.address}` : 'At your place of work'} · {naira(b.total)}{b.seriesId ? ' · repeat booking' : ''}</p>
+          {b.status === 'Scheduled' && <p className="text-xs text-muted-foreground">A later session of a repeat booking. The customer pays a day before; if they don&apos;t by 12 hours before, the time is freed and you&apos;re told.</p>}
+          {b.deposit && b.status === 'Confirmed' && b.total > b.paid && <p className="text-xs text-muted-foreground">{naira(b.paid)} deposit paid. The other {naira(b.total - b.paid)} is taken from the customer&apos;s wallet when you enter their code.</p>}
           {b.note && <p className="rounded bg-muted px-2 py-1">&ldquo;{b.note}&rdquo;</p>}
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href={`/messages?booking=${b.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"><MessageSquare className="h-3.5 w-3.5" />Message {b.customerName.split(' ')[0]}</Link>
+            {b.status === 'Confirmed' && <a href={`/api/bookings/${b.id}/calendar`} download className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"><CalendarCheck className="h-3.5 w-3.5" />Add to calendar</a>}
+          </div>
           {b.status === 'Requested' && (
             <>
               {b.respondBy && <p className="text-xs text-amber-800">Answer by {whenLabel(new Date(b.respondBy).getTime())} or it lapses and the customer is refunded.</p>}
@@ -110,7 +117,13 @@ export default function ProviderBookingsPage() {
               {now < start && <Button size="sm" variant="ghost" onClick={() => setConfirm({ b, action: 'cancel' })}>Cancel</Button>}
             </div>
           )}
-          {b.cancelReason && !['Requested', 'Confirmed'].includes(b.status) && <p className="text-xs text-muted-foreground">Reason: {b.cancelReason}</p>}
+          {b.status === 'Scheduled' && now < start && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setMoving(b)}>Move</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirm({ b, action: 'cancel' })}>Cancel</Button>
+            </div>
+          )}
+          {b.cancelReason && !['Scheduled', 'Requested', 'Confirmed'].includes(b.status) && <p className="text-xs text-muted-foreground">Reason: {b.cancelReason}</p>}
         </CardContent>
       </Card>
     );
@@ -155,8 +168,8 @@ export default function ProviderBookingsPage() {
             </DialogHeader>
             <p className="text-sm">
               {confirm.action === 'noshow'
-                ? `You keep ${naira(confirm.b.total / 2)} and the customer gets the rest back. Only do this if they really didn't come.`
-                : `The customer gets the full ${naira(confirm.b.total)} back.${confirm.action === 'cancel' ? ' Cancellations are noted on your business\'s record.' : ''}`}
+                ? `You keep ${naira(confirm.b.paid / 2)} and the customer gets the rest back. Only do this if they really didn't come.`
+                : `${confirm.b.paid ? `The customer gets the full ${naira(confirm.b.paid)} back.` : 'Nothing has been paid for this session yet.'}${confirm.action === 'cancel' ? ' Cancellations are noted on your business\'s record.' : ''}`}
             </p>
             <DialogFooter className="gap-2">
               <Button variant="outline" onClick={() => setConfirm(null)}>Go back</Button>

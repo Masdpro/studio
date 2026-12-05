@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { ProductCard, ProviderCard, useGridWidth } from '@/components/cards';
 import { Card, Empty, Field, Row, Screen, Txt } from '@/components/ui';
 import { useCatalog } from '@/lib/query';
-import { useShopDistances } from '@/lib/distance';
+import { useProviderDistances, useShopDistances } from '@/lib/distance';
 import { categoryLabel } from '@/lib/service-categories';
 import { useSide } from '@/lib/side';
 
@@ -38,6 +38,7 @@ export default function Search() {
   }, [data, q, side]);
   const vendorById = new Map((data?.vendors ?? []).map((v) => [v.id, v]));
   const distances = useShopDistances();
+  const proKm = useProviderDistances();
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: 'Search' }} />
@@ -58,7 +59,7 @@ export default function Search() {
           {res.products.map((p) => <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={distances.get(p.vendorId)} />)}
         </Row>
       ) : null}
-      {res?.providers.map((p) => <ProviderCard key={p.id} p={p} />)}
+      {res?.providers.map((p) => <ProviderCard key={p.id} p={p} km={proKm.get(p.id)} />)}
       {res && !res.products.length && !res.vendors.length && !res.providers.length ? <Empty title="Nothing found" body="Try a different word." /> : null}
     </Screen>
   );

@@ -8,7 +8,7 @@ import { sideForPath, type Side } from '@/lib/side';
 import { useAuth } from '@/context/AuthContext';
 import Image from 'next/image';
 import { SideToggle } from '@/components/services-ui/ServicesChrome';
-import { Activity, Home, ListChecks, UserPlus, Truck, Settings, Store, Bike, SearchCheck, ShoppingBasket, ClipboardList, ShieldCheck, MapPin, ShoppingBag, Receipt, Users, Banknote, CalendarCheck, CalendarCog } from 'lucide-react';
+import { Activity, Home, ListChecks, UserPlus, Truck, Settings, Store, Bike, SearchCheck, ShoppingBasket, ClipboardList, ShieldCheck, MapPin, ShoppingBag, Receipt, Users, Banknote, CalendarCheck, CalendarCog, MessageSquare } from 'lucide-react';
 import {
   Sidebar,
   SidebarHeader,
@@ -32,10 +32,13 @@ const customerNavItems = [
 const serviceCustomerItems = [
   { href: '/services', label: 'Home', icon: Home, tooltip: 'Browse services' },
   { href: '/bookings', label: 'My Bookings', icon: CalendarCheck, tooltip: "Services you've booked" },
+  { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Talk to professionals' },
 ];
 const providerItems = [
   { href: '/provider/dashboard', label: 'Business Dashboard', icon: Store, tooltip: 'Your service business' },
   { href: '/provider/bookings', label: 'Bookings', icon: CalendarCheck, tooltip: 'Bookings from your customers' },
+  { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Questions and messages from customers' },
+  { href: '/provider/earnings', label: 'Earnings', icon: Banknote, tooltip: 'What you\'ve earned, per day and per service' },
   { href: '/provider/services', label: 'Services & Portfolio', icon: CalendarCog, tooltip: 'Services, photos of past work, and your hours' },
 ];
 const serviceGrowItems = [

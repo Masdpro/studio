@@ -43,6 +43,18 @@ export function useShopperPosition(): LatLng | null {
   return pos;
 }
 
+/** How far each professional is (roughly, from their rounded location), by id. */
+export function useProviderDistances(): Map<string, number> {
+  const pos = useShopperPosition();
+  const { data } = useCatalog();
+  return useMemo(() => {
+    const out = new Map<string, number>();
+    if (!pos || !data) return out;
+    for (const p of data.providers ?? []) if (p.near) out.set(p.id, distanceKm(pos, p.near));
+    return out;
+  }, [pos, data]);
+}
+
 /** How far each shop is from the shopper, by its nearest pin (main shop or a branch). Shops without a pin are left out. */
 export function useShopDistances(): Map<string, number> {
   const pos = useShopperPosition();

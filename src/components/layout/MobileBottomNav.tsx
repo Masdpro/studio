@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { CalendarCheck, ClipboardList, Home, ListChecks, ShoppingCart, Users } from 'lucide-react';
+import { CalendarCheck, ClipboardList, Home, ListChecks, MessageSquare, ShoppingCart, Users } from 'lucide-react';
+import { useUnreadMessages } from '@/hooks/use-unread-messages';
 import { sideForPath } from '@/lib/side';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
@@ -54,6 +55,7 @@ export const hideWhileScrolling = (scrolling: boolean) =>
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { itemCount } = useCart();
+  const unread = useUnreadMessages();
   const shows = useShowsBottomNav();
   const scrolling = useScrolling();
   // Every hook must run on every render, before the early return below (admins don't get this bar).
@@ -65,6 +67,7 @@ export function MobileBottomNav() {
         { href: '/services', label: 'Home', icon: Home },
         { href: '/services?view=pros', label: 'Professionals', icon: Users },
         { href: '/bookings', label: 'Bookings', icon: CalendarCheck },
+        { href: '/messages', label: 'Messages', icon: MessageSquare, badge: unread },
       ]
     : [
         { href: '/shop', label: 'Home', icon: Home },

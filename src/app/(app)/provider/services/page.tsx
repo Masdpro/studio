@@ -33,7 +33,7 @@ type ServiceField = keyof typeof SERVICE_RULES;
 
 type Interval = [string, string];
 type Settings = { weeklyHours: Record<string, Interval[]>; capacity: number; instantBooking: boolean; daysOff: string[] };
-type Service = { id: string; name: string; description: string | null; imageUrl: string | null; price: number; priceFrom: boolean; durationMin: number; location: 'shop' | 'home' | 'either'; callOutFee: number | null; paused: boolean; portfolio: PortfolioItem[] };
+type Service = { id: string; name: string; description: string | null; imageUrl: string | null; price: number; priceFrom: boolean; durationMin: number; location: 'shop' | 'home' | 'either'; callOutFee: number | null; deposit: boolean; paused: boolean; portfolio: PortfolioItem[] };
 
 const DAYS = [['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['0', 'Sunday']] as const;
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
@@ -114,6 +114,7 @@ export default function ProviderServicesPage() {
                   <span>{s.priceFrom ? 'from ' : ''}{naira(s.price)}</span>
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{durationLabel(s.durationMin)}</span>
                   <span className="flex items-center gap-1">{s.location === 'shop' ? <Store className="h-3 w-3" /> : <Home className="h-3 w-3" />}{PLACES[s.location]}{s.location !== 'shop' && s.callOutFee ? ` (+${naira(s.callOutFee)})` : ''}</span>
+                  {s.deposit && <span>40% deposit</span>}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -233,7 +234,7 @@ function ServiceDialog({ service, onClose, onSaved }: { service: Service | null;
   const { toast } = useToast();
   const [f, setF] = useState({
     name: service?.name ?? '', description: service?.description ?? '', price: service ? String(service.price) : '', priceFrom: service?.priceFrom ?? false,
-    durationMin: String(service?.durationMin ?? 60), location: service?.location ?? 'shop', callOutFee: service?.callOutFee ? String(service.callOutFee) : '',
+    durationMin: String(service?.durationMin ?? 60), location: service?.location ?? 'shop', callOutFee: service?.callOutFee ? String(service.callOutFee) : '', deposit: service?.deposit ?? false,
   });
   const [busy, setBusy] = useState(false);
   const checks = useFieldChecks<ServiceField>(SERVICE_RULES);
@@ -289,6 +290,10 @@ function ServiceDialog({ service, onClose, onSaved }: { service: Service | null;
               <SelectContent>{Object.entries(PLACES).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={f.deposit} onCheckedChange={(v) => setF({ ...f, deposit: !!v })} />
+            <span>Take a 40% deposit when booking<span className="block text-xs text-muted-foreground">Good for expensive jobs. The customer pays the rest from their wallet when they give you their code at the end.</span></span>
+          </label>
           {f.location !== 'shop' && <div className="space-y-1"><Label htmlFor="sv-callout">Call-out fee for home visits (₦)</Label><Input id="sv-callout" type="number" min={0} {...bind('callOutFee')} placeholder="0" /><FieldError message={checks.error('callOutFee')} /></div>}
         </div>
         <DialogFooter>

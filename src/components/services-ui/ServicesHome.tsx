@@ -18,6 +18,9 @@ import { categoryIcon, coverStyle, ProviderCard, type PublicProvider, type Publi
 import { BookDialog } from './BookDialog';
 import { PortfolioViewer } from './PortfolioViewer';
 import { parseServicesView, type ServicesView } from './ServicesViewTabs';
+import { useShopperPosition } from '@/hooks/use-shopper-position';
+import { distanceKm } from '@/lib/delivery-fee';
+import { NEAR_KM, formatDistance } from '@/lib/shop-distance';
 
 type Listing = { p: PublicProvider; s: PublicService };
 const ALL = 'All';
@@ -49,6 +52,10 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
   // Only the kinds of service someone actually offers.
   const words = useMemo(() => search.toLowerCase().split(/\s+/).filter(Boolean), [search]);
 
+  // How far each professional is (roughly), when we know where the customer is: nearest first.
+  const pos = useShopperPosition();
+  const kmOf = (p: PublicProvider) => (pos && p.near ? distanceKm(pos, p.near) : undefined);
+
   const providers = useMemo(() => all.filter((p) => {
     if (area !== ALL && p.area !== area) return false;
     if (provider !== ALL && p.slug !== provider) return false;
@@ -56,7 +63,7 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
     if (!words.length) return true;
     const hay = [p.businessName, p.tagline, p.area, categoryLabel(p.category), ...p.services.map((s) => s.name)].join(' ').toLowerCase();
     return words.every((w) => hay.includes(w));
-  }), [all, area, provider, category, words]);
+  }).sort((a, b) => (kmOf(a) ?? Infinity) - (kmOf(b) ?? Infinity)), [all, area, provider, category, words, pos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const listings: Listing[] = useMemo(() => providers.flatMap((p) => p.services
     .filter((s) => !words.length || words.every((w) => [s.name, s.description, p.businessName, p.tagline, p.area, categoryLabel(p.category)].join(' ').toLowerCase().includes(w)))
@@ -185,7 +192,7 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
                   <DealsScroller>
                     {today.map((l) => (
                       <div key={key(l)} className="w-72 shrink-0 snap-start">
-                        <ServiceCard l={l} onBook={setBooking} onPortfolio={setViewing} compact />
+                        <ServiceCard l={l} km={kmOf(l.p)} onBook={setBooking} onPortfolio={setViewing} compact />
                       </div>
                     ))}
                   </DealsScroller>
@@ -197,7 +204,7 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
               <section>
                 <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold"><Sparkles className="h-6 w-6 text-primary" />Explore Local Services</h2>
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                  {listings.map((l) => <ServiceCard key={key(l)} l={l} onBook={setBooking} onPortfolio={setViewing} />)}
+                  {listings.map((l) => <ServiceCard key={key(l)} l={l} km={kmOf(l.p)} onBook={setBooking} onPortfolio={setViewing} />)}
                 </div>
               </section>
             ) : <Empty what="services" />}
@@ -206,7 +213,7 @@ export function ServicesHome({ providers: all }: { providers: PublicProvider[] }
           <section>
             <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold"><Users className="h-6 w-6 text-primary" />Local Professionals <span className="text-base font-normal text-muted-foreground">({providers.length})</span></h2>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {providers.map((p) => <ProviderCard key={p.slug} p={p} />)}
+              {providers.map((p) => <ProviderCard key={p.slug} p={p} km={kmOf(p)} />)}
             </div>
           </section>
         ) : <Empty what="professionals" />}
@@ -229,7 +236,7 @@ function Empty({ what }: { what: string }) {
 }
 
 /** The services twin of the shop's product card: a cover with who and where, then the service, price, portfolio and a Book button. */
-function ServiceCard({ l, onBook, onPortfolio, compact }: { l: Listing; onBook: (l: Listing) => void; onPortfolio: (l: Listing) => void; compact?: boolean }) {
+function ServiceCard({ l, km, onBook, onPortfolio, compact }: { l: Listing; km?: number; onBook: (l: Listing) => void; onPortfolio: (l: Listing) => void; compact?: boolean }) {
   const { p, s } = l;
   const Icon = categoryIcon(p.category);
   return (
@@ -242,11 +249,14 @@ function ServiceCard({ l, onBook, onPortfolio, compact }: { l: Listing; onBook: 
           <Icon aria-hidden className="absolute right-4 top-4 h-16 w-16 text-white/10" strokeWidth={1.25} />
         )}
         {p.nextFree?.today && <span className="absolute left-2 top-2 z-10 rounded-full bg-emerald-500/90 px-2 py-0.5 text-xs font-semibold text-white shadow">Free today</span>}
+        {km != null && km <= NEAR_KM && (
+          <span className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white shadow"><MapPin className="h-3 w-3" />Nearby</span>
+        )}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 pb-2.5 pt-10 text-white">
           <Link href={`/services/p/${p.slug}`} className="flex max-w-full items-center gap-1.5 text-sm font-semibold drop-shadow hover:underline">
             <UserRound className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{p.businessName}</span>
           </Link>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/90 drop-shadow"><MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{p.area}, {p.city}</span></p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/90 drop-shadow"><MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{km != null ? `${formatDistance(km)} away · ${p.area}` : `${p.area}, ${p.city}`}</span></p>
         </div>
       </div>
       <CardContent className="flex-grow p-4 pb-2">

@@ -41,6 +41,8 @@ const TITLES: Record<string, string> = {
   profile: 'Profile',
   'delete-account': 'Delete account',
   withdraw: 'Withdraw earnings',
+  'messages/index': 'Messages',
+  'messages/[id]': '',
 };
 
 export const unstable_settings = { anchor: '(tabs)' };

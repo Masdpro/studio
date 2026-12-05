@@ -190,9 +190,9 @@ export const reviews = sqliteTable(
   'reviews',
   {
     id: text('id').primaryKey(),
-    orderId: text('order_id').notNull(),
+    orderId: text('order_id').notNull(), // the order, or for a professional ('provider') the booking
     reviewerId: text('reviewer_id').notNull(),
-    revieweeType: text('reviewee_type', { enum: ['vendor', 'delivery_agent'] }).notNull(),
+    revieweeType: text('reviewee_type', { enum: ['vendor', 'delivery_agent', 'provider'] }).notNull(),
     revieweeId: text('reviewee_id').notNull(),
     rating: text('rating', { enum: ['positive', 'negative'] }).notNull(),
     comment: text('comment'),
@@ -400,6 +400,9 @@ export const serviceProviders = sqliteTable(
     country: text('country').notNull().default('Nigeria'),
     imageUrl: text('image_url'),
     since: integer('since'), // year started
+    // Map pin (from the address, or dropped by the owner): distance and "Nearby" for customers.
+    latitude: real('latitude'),
+    longitude: real('longitude'),
     // Approved on its own, like vendors and delivery agents.
     approvalStatus: text('approval_status', { enum: ['pending', 'approved', 'rejected'] }).notNull().default('pending'),
     approvalNote: text('approval_note'),
@@ -421,6 +424,7 @@ export const services = sqliteTable(
     durationMin: integer('duration_min').notNull(),
     location: text('location', { enum: ['shop', 'home', 'either'] }).notNull().default('shop'),
     callOutFee: real('call_out_fee'), // added when done at the customer's place
+    deposit: integer('deposit', { mode: 'boolean' }).notNull().default(false), // 40% when booking, the rest at the end of the job
     paused: integer('paused', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
@@ -468,6 +472,10 @@ export const bookings = sqliteTable(
     price: real('price').notNull(),
     callOutFee: real('call_out_fee').notNull().default(0),
     total: real('total').notNull(),
+    paid: real('paid').notNull().default(0), // taken from the wallet so far (less than total with a deposit, 0 while a repeat session is unpaid)
+    deposit: integer('deposit', { mode: 'boolean' }).notNull().default(false),
+    seriesId: text('series_id'), // repeat bookings share this (the first booking's id)
+    payReminded: integer('pay_reminded', { mode: 'boolean' }).notNull().default(false),
     status: text('status').notNull(),
     respondBy: integer('respond_by', { mode: 'timestamp_ms' }), // a request lapses after this
     completionCode: text('completion_code').notNull(),
@@ -480,7 +488,35 @@ export const bookings = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (t) => [index('bookings_provider_time_idx').on(t.providerId, t.startsAt), index('bookings_customer_idx').on(t.customerId), index('bookings_status_idx').on(t.status)],
+  (t) => [index('bookings_provider_time_idx').on(t.providerId, t.startsAt), index('bookings_customer_idx').on(t.customerId), index('bookings_status_idx').on(t.status), index('bookings_series_idx').on(t.seriesId)],
+);
+
+/** A customer and a professional talking, before or after booking (one thread per pair). */
+export const conversations = sqliteTable(
+  'conversations',
+  {
+    id: text('id').primaryKey(),
+    customerId: text('customer_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    lastMessageAt: integer('last_message_at', { mode: 'timestamp_ms' }).notNull(),
+    customerReadAt: integer('customer_read_at', { mode: 'timestamp_ms' }),
+    providerReadAt: integer('provider_read_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [uniqueIndex('conversations_pair_idx').on(t.customerId, t.providerId), index('conversations_provider_idx').on(t.providerId, t.lastMessageAt)],
+);
+
+export const messages = sqliteTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id').notNull(),
+    senderId: text('sender_id').notNull(),
+    body: text('body').notNull(),
+    bookingId: text('booking_id'), // sent from a booking, so both see which one it's about
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)],
 );
 
 /** Each signed-in customer's cart, so it is the same on the website and the phone app. */

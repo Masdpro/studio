@@ -2,13 +2,17 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, BadgeCheck, CalendarCheck, Clock, Home, Images, KeyRound, MapPin, ShieldCheck, Store, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, CalendarCheck, Clock, Home, Images, KeyRound, MapPin, MessageSquare, ShieldCheck, Store, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { durationLabel, naira } from '@/lib/booking-time';
 import { categoryLabel } from '@/lib/service-categories';
 import { categoryIcon, coverStyle, hhmm12, nextFreeLabel, placeWord, ProviderAvatar, where, type PublicProvider, type PublicService } from './parts';
 import { BookDialog } from './BookDialog';
 import { PortfolioViewer } from './PortfolioViewer';
+import { useShopperPosition } from '@/hooks/use-shopper-position';
+import { distanceKm } from '@/lib/delivery-fee';
+import { formatDistance } from '@/lib/shop-distance';
+import { ReviewScore, ShopReviews } from '@/components/reviews/ShopReviews';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -19,6 +23,8 @@ export function ProviderProfile({ p }: { p: PublicProvider }) {
   const [viewing, setViewing] = useState<PublicService | null>(null);
   const Icon = categoryIcon(p.category);
   const todayDow = new Date(Date.now() + 3600_000).getUTCDay();
+  const pos = useShopperPosition();
+  const km = pos && p.near ? distanceKm(pos, p.near) : undefined;
 
   return (
     <>
@@ -36,12 +42,16 @@ export function ProviderProfile({ p }: { p: PublicProvider }) {
               <h1 className="svc-display text-3xl font-semibold leading-tight sm:text-5xl">{p.businessName}</h1>
               {p.tagline && <p className="mt-1 text-muted-foreground sm:text-lg">{p.tagline}</p>}
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{p.area}, {p.city}</span>
+                <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{p.area}, {p.city}{km != null && ` · about ${formatDistance(km)} away`}</span>
                 <span className="flex items-center gap-1.5">{where(p).startsWith('At their place of work') ? <Store className="h-4 w-4" /> : <Home className="h-4 w-4" />}{where(p)}</span>
                 {p.since && <span>Since {p.since}</span>}
+                <ReviewScore summary={p.reviews} />
               </div>
             </div>
-            <a href="#services" className="svc-accent-btn inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold"><CalendarCheck className="h-4 w-4" />Book now</a>
+            <div className="flex gap-2">
+              <Link href={`/messages?provider=${p.id}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background/40 px-5 py-3 text-sm font-semibold hover:border-primary/60 sm:flex-none"><MessageSquare className="h-4 w-4" />Ask a question</Link>
+              <a href="#services" className="svc-accent-btn inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold sm:flex-none"><CalendarCheck className="h-4 w-4" />Book now</a>
+            </div>
           </div>
         </div>
       </section>
@@ -94,6 +104,7 @@ export function ProviderProfile({ p }: { p: PublicProvider }) {
               ))}
             </div>
           </section>
+          <ShopReviews providerId={p.id} emptyText="No reviews yet. Customers can review a booking once the job is done." />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">

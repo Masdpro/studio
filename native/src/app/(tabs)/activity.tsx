@@ -52,7 +52,7 @@ function Bookings() {
   const { c } = useSide();
   const now = Date.now();
   const list = q.data?.bookings ?? [];
-  const upcoming = list.filter((b) => ['Requested', 'Confirmed'].includes(b.status)).sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt));
+  const upcoming = list.filter((b) => ['Scheduled', 'Requested', 'Confirmed'].includes(b.status)).sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt));
   const past = list.filter((b) => !upcoming.includes(b));
   const item = (b: BookingView) => {
     const s = BOOKING_STATUS[b.status] ?? { label: b.status, tone: 'neutral' as const };

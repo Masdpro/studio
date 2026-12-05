@@ -14,7 +14,7 @@ export default function AdminBookings() {
   const q = useGet<{ bookings: AB[] }>(['admin-bookings'], '/api/admin/bookings');
   const [tab, setTab] = useState<'open' | 'closed'>('open');
   const [act, setAct] = useState<{ b: AB; action: 'cancel' | 'complete' } | null>(null);
-  const list = (q.data?.bookings ?? []).filter((b) => (tab === 'open') === ['Requested', 'Confirmed'].includes(b.status));
+  const list = (q.data?.bookings ?? []).filter((b) => (tab === 'open') === ['Scheduled', 'Requested', 'Confirmed'].includes(b.status));
   return (
     <Screen side="shop" edges={[]} refreshing={q.isRefetching} onRefresh={q.refetch}>
       <Stack.Screen options={{ title: 'Bookings' }} />
