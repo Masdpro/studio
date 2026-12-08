@@ -1,10 +1,12 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   RefreshControl,
@@ -196,21 +198,52 @@ export function Section({ title, action, children, side, pad = 0 }: { title: str
   );
 }
 
-/** A bottom sheet (native modal sliding up). */
-export function Sheet({ visible, onClose, title, children, side }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; side?: Side }) {
+/**
+ * A bottom sheet (native modal sliding up). Close it by tapping outside or dragging the handle down;
+ * `header` sits beside the title (e.g. "Clear all") and `footer` stays pinned under the content.
+ */
+export function Sheet({ visible, onClose, title, children, side, header, footer }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; side?: Side; header?: ReactNode; footer?: ReactNode }) {
   const c = useColors(side);
   const insets = useSafeAreaInsets();
+  const drag = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (visible) drag.setValue(0);
+  }, [visible, drag]);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 90 || g.vy > 1) Animated.timing(drag, { toValue: 800, duration: 160, useNativeDriver: true }).start(() => close.current());
+          else Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+        },
+      }),
+    [drag],
+  );
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
+        <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose}>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} />
         </Pressable>
-        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, paddingBottom: insets.bottom + 16, maxHeight: '90%' }}>
-          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.border, marginBottom: 12 }} />
-          {title ? <H2 side={side} style={{ marginBottom: 12 }}>{title}</H2> : null}
-          <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
-        </View>
+        <Animated.View style={{ transform: [{ translateY: drag }], backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingBottom: insets.bottom + 16, maxHeight: '90%' }}>
+          {/* Drag the handle (or the title) down to close. */}
+          <View {...pan.panHandlers} style={{ paddingHorizontal: 20 }}>
+            <View accessibilityLabel="Drag down to close" style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: c.border, marginBottom: 12 }} />
+            {title || header ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                {title ? <H2 side={side}>{title}</H2> : <View />}
+                {header}
+              </View>
+            ) : null}
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ paddingHorizontal: 20 }}>{children}</ScrollView>
+          {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>{footer}</View> : null}
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

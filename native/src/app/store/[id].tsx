@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import { Clock, MapPin, Phone } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { ProductCard, RegisteredBadge, useGridWidth } from '@/components/cards';
+import { ProductCard, RegisteredBadge, useGridWidth, useQuickAdd } from '@/components/cards';
 import { ReviewList, ReviewScore, type ReviewItem, type ReviewSummary } from '@/components/Reviews';
 import { Card, Chip, Empty, ErrorNote, H1, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
 import { useGet } from '@/lib/query';
@@ -15,6 +15,7 @@ export default function StoreScreen() {
   const q = useShop(id);
   const c = useColors('shop');
   const w = useGridWidth();
+  const quick = useQuickAdd();
   const [branch, setBranch] = useState<string>('all');
   const v = q.data?.vendor;
   const reviews = useGet<{ summary: ReviewSummary; reviews: ReviewItem[] }>(['shop-reviews', id], `/api/vendors/${id}/reviews?limit=10`);
@@ -54,7 +55,7 @@ export default function StoreScreen() {
             ) : null}
           </View>
           <Row gap={12} style={{ flexWrap: 'wrap', paddingHorizontal: 16, rowGap: 16, alignItems: 'flex-start' }}>
-            {products.map((p) => <ProductCard key={p.id} p={p} width={w} />)}
+            {products.map((p) => <ProductCard key={p.id} p={p} width={w} onAdd={quick.add} added={quick.added === p.id} />)}
           </Row>
           {!products.length ? <Empty title="No products here yet" /> : null}
           {reviews.data?.reviews.some((r) => r.comment) ? (

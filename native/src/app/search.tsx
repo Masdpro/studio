@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { ProductCard, ProviderCard, useGridWidth } from '@/components/cards';
+import { ProductCard, ProviderCard, useGridWidth, useQuickAdd } from '@/components/cards';
 import { Card, Empty, Field, Row, Screen, Txt } from '@/components/ui';
 import { useCatalog } from '@/lib/query';
 import { useProviderDistances, useShopDistances } from '@/lib/distance';
@@ -19,6 +19,7 @@ export default function Search() {
   const { data } = useCatalog();
   const [q, setQ] = useState('');
   const w = useGridWidth();
+  const quick = useQuickAdd();
   const ws = words(q);
   const res = useMemo(() => {
     if (!data || !ws.length) return null;
@@ -56,7 +57,7 @@ export default function Search() {
       ) : null}
       {res?.products.length ? (
         <Row gap={12} style={{ flexWrap: 'wrap', rowGap: 16, alignItems: 'flex-start' }}>
-          {res.products.map((p) => <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={distances.get(p.vendorId)} />)}
+          {res.products.map((p) => <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={distances.get(p.vendorId)} onAdd={quick.add} added={quick.added === p.id} />)}
         </Row>
       ) : null}
       {res?.providers.map((p) => <ProviderCard key={p.id} p={p} km={proKm.get(p.id)} />)}

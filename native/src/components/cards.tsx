@@ -1,12 +1,15 @@
-import { FAR_KM, NEAR_KM, deliveryFeeFrom, formatDistance } from '@/lib/distance';
+import { NEAR_KM, formatDistance } from '@/lib/distance';
 import { router } from 'expo-router';
-import { BadgeCheck, Clock, MapPin, ThumbsUp, Zap } from 'lucide-react-native';
+import { BadgeCheck, CalendarCheck, Check, Clock, Images, MapPin, ShoppingCart, Store, ThumbsUp, UserRound, Zap } from 'lucide-react-native';
+import { useState } from 'react';
+import { useCart } from '@/lib/cart';
+import { duration } from '@/lib/format';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useColors } from '@/lib/side';
 import { categoryLabel, initials } from '@/lib/service-categories';
 import { naira, radius } from '@/lib/theme';
-import type { Product, PublicProvider, Vendor } from '@/lib/types';
-import { Img, Pill, Row, Txt } from './ui';
+import type { Product, PublicProvider, PublicService, Vendor } from '@/lib/types';
+import { Img, Row, Txt } from './ui';
 
 export const priceOf = (p: Product) => (p.isAwoof && p.discountPrice ? p.discountPrice : p.price);
 
@@ -19,41 +22,178 @@ export function useGridWidth(cols = 2, pad = 20, gap = 12) {
   return Math.floor((w - pad * 2 - gap * (cols - 1)) / cols);
 }
 
-export function ProductCard({ p, vendor, width, km }: { p: Product; vendor?: Vendor; width: number; km?: number }) {
+/** A dark fade at the bottom of a photo so white text on it stays readable (no gradient library needed). */
+export function PhotoShade({ height = 76 }: { height?: number }) {
+  const steps = Array.from({ length: 18 }, (_, i) => +(0.03 + (0.72 * i) / 17).toFixed(3));
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height }}>
+      {steps.map((o, i) => (
+        <View key={i} style={{ height: height / steps.length, backgroundColor: `rgba(0,0,0,${o})` }} />
+      ))}
+    </View>
+  );
+}
+
+/** Green "Nearby" tag on a photo, for shops and professionals within NEAR_KM. */
+export function NearbyTag() {
+  return (
+    <View style={{ position: 'absolute', top: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#16a34a', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+      <MapPin size={11} color="#fff" />
+      <Txt size={11} weight="700" color="#fff">Nearby</Txt>
+    </View>
+  );
+}
+
+/** Adds the item to the cart, or opens it when a colour/size has to be chosen first. */
+export function useQuickAdd() {
+  const cart = useCart();
+  const [added, setAdded] = useState<string | null>(null);
+  const add = (p: Product) => {
+    if (p.stock === 0) return;
+    if (p.colors?.length || p.sizes?.length) return router.push(`/product/${p.id}?vendor=${p.vendorId}`);
+    cart.add(p, 1);
+    setAdded(p.id);
+    setTimeout(() => setAdded((cur) => (cur === p.id ? null : cur)), 1500);
+  };
+  return { add, added };
+}
+
+/**
+ * A product in the grid, laid out like the website's: the photo with the shop and where it is on it
+ * (and a Nearby tag when it's close), then the name, price and an Add to Cart button.
+ */
+export function ProductCard({ p, vendor, width, km, onAdd, added }: { p: Product; vendor?: Vendor; width: number; km?: number; onAdd?: (p: Product) => void; added?: boolean }) {
   const c = useColors('shop');
   const off = percentOff(p);
   const out = p.stock === 0;
-  const img = width - 16;
+  const choose = !!(p.colors?.length || p.sizes?.length);
+  const open = () => router.push(`/product/${p.id}?vendor=${p.vendorId}`);
+  const where = km != null ? `${formatDistance(km)} away` : vendor ? vendor.city || vendor.locationTag || '' : '';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${p.name}, ${naira(priceOf(p))}`}
-      onPress={() => router.push(`/product/${p.id}?vendor=${p.vendorId}`)}
-      style={({ pressed }) => ({ width, backgroundColor: c.card, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, padding: 8, opacity: pressed ? 0.85 : 1 })}
+      onPress={open}
+      style={({ pressed }) => ({ width, backgroundColor: c.card, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, overflow: 'hidden', opacity: pressed ? 0.88 : 1 })}
     >
       <View>
-        <Img uri={p.imageUrl} style={{ width: img, height: img * 0.92, opacity: out ? 0.5 : 1 }} radius={14} />
+        <Img uri={p.imageUrl} style={{ width, height: width * 0.92, opacity: out ? 0.55 : 1 }} radius={0} />
+        <PhotoShade />
         {off ? (
           <View style={{ position: 'absolute', top: 8, left: 8, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
             <Txt size={10} weight="800" color={c.onPrimary}>{off}</Txt>
           </View>
+        ) : out ? (
+          <View style={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(20,20,20,0.85)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Txt size={10} weight="700" color="#fff">Sold out</Txt>
+          </View>
         ) : null}
-        {out ? (
-          <View style={{ position: 'absolute', top: 8, right: 8 }}>
-            <Pill label="Sold out" tone="bad" />
+        {km != null && km <= NEAR_KM ? <NearbyTag /> : null}
+        {vendor ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 8, right: 8, bottom: 7, gap: 1 }}>
+            <Row gap={4}>
+              <Store size={12} color="#fff" />
+              <Txt size={11} weight="700" color="#fff" numberOfLines={1} style={{ flex: 1 }}>{vendor.businessName}</Txt>
+            </Row>
+            {where ? (
+              <Row gap={4}>
+                <MapPin size={10} color="rgba(255,255,255,0.9)" />
+                <Txt size={10} color="rgba(255,255,255,0.9)" numberOfLines={1} style={{ flex: 1 }}>{where}</Txt>
+              </Row>
+            ) : null}
           </View>
         ) : null}
       </View>
-      <View style={{ paddingHorizontal: 4, paddingTop: 8, paddingBottom: 2 }}>
-        <Txt size={13} weight="700" numberOfLines={2} side="shop">{p.name}</Txt>
-        {vendor ? <Txt size={11} muted side="shop" numberOfLines={1}>{vendor.businessName}</Txt> : null}
-        {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{formatDistance(km)} away</Txt> : null}
-        <Row gap={6} style={{ marginTop: 3 }}>
-          <Txt size={14} weight="800" side="shop" color={c.primary}>{naira(priceOf(p))}</Txt>
+      <View style={{ padding: 10, gap: 6 }}>
+        <Txt size={13} weight="700" numberOfLines={1} side="shop">{p.name}</Txt>
+        <Row gap={6}>
+          <Txt size={15} weight="800" side="shop" color={c.primary}>{naira(priceOf(p))}</Txt>
           {off ? <Txt size={11} muted side="shop" style={{ textDecorationLine: 'line-through' }}>{naira(p.price)}</Txt> : null}
         </Row>
+        {onAdd ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={out ? 'Sold out' : choose ? `Choose options for ${p.name}` : `Add ${p.name} to cart`}
+            disabled={out}
+            onPress={() => onAdd(p)}
+            style={({ pressed }) => ({ height: 38, borderRadius: 10, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: out ? 0.45 : pressed ? 0.85 : 1 })}
+          >
+            {added ? <Check size={15} color={c.onAccent} /> : <ShoppingCart size={15} color={c.onAccent} />}
+            <Txt size={13} weight="700" color={c.onAccent} numberOfLines={1}>{out ? 'Sold out' : added ? 'Added' : choose ? 'Choose options' : 'Add to Cart'}</Txt>
+          </Pressable>
+        ) : null}
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * A service you can book, the twin of a product card (as on the website): a cover with who and where,
+ * then the service, price, length, portfolio and a Book button.
+ */
+export function ServiceCard({ p, s, km, width, compact }: { p: PublicProvider; s: PublicService; km?: number; width?: number; compact?: boolean }) {
+  const c = useColors('book');
+  const h = compact ? 140 : 180;
+  return (
+    <View style={{ width, backgroundColor: c.card, borderRadius: 18, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${p.businessName}'s page`} onPress={() => router.push(`/provider/${p.slug}`)}>
+        {s.cover ? (
+          <Img uri={s.cover} style={{ width: '100%', height: h }} radius={0} />
+        ) : (
+          <View style={{ width: '100%', height: h, backgroundColor: c.dark ? '#1c2030' : c.ink, alignItems: 'flex-end', padding: 14 }}>
+            <Txt size={44} weight="800" color="rgba(255,255,255,0.12)">{initials(p.businessName)}</Txt>
+          </View>
+        )}
+        <PhotoShade height={84} />
+        {p.nextFree?.today ? (
+          <View style={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(16,185,129,0.92)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Txt size={11} weight="700" color="#fff">Free today</Txt>
+          </View>
+        ) : null}
+        {km != null && km <= NEAR_KM ? <NearbyTag /> : null}
+        <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, bottom: 9, gap: 1 }}>
+          <Row gap={5}>
+            <UserRound size={13} color="#fff" />
+            <Txt size={13} weight="700" color="#fff" numberOfLines={1} style={{ flex: 1 }}>{p.businessName}</Txt>
+          </Row>
+          <Row gap={5}>
+            <MapPin size={11} color="rgba(255,255,255,0.9)" />
+            <Txt size={11} color="rgba(255,255,255,0.9)" numberOfLines={1} style={{ flex: 1 }}>{km != null ? `${formatDistance(km)} away · ${p.area}` : `${p.area}, ${p.city}`}</Txt>
+          </Row>
+        </View>
+      </Pressable>
+      <View style={{ padding: 14, gap: 10 }}>
+        <Txt side="book" size={compact ? 16 : 18} weight="800" numberOfLines={1}>{s.name}</Txt>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={4} style={{ alignItems: 'baseline' }}>
+            {s.priceFrom ? <Txt side="book" size={11} muted>from</Txt> : null}
+            <Txt side="book" size={16} weight="800" color={c.primary}>{naira(s.price)}</Txt>
+          </Row>
+          <Row gap={4}>
+            <Clock size={12} color={c.muted} />
+            <Txt side="book" size={12} muted>{duration(s.durationMin)}</Txt>
+          </Row>
+        </Row>
+        <Pressable
+          accessibilityRole="button"
+          disabled={!s.portfolioCount}
+          onPress={() => router.push(`/portfolio/${s.id}`)}
+          style={({ pressed }) => ({ height: 40, borderRadius: 10, borderWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: !s.portfolioCount ? 0.5 : pressed ? 0.8 : 1 })}
+        >
+          <Images size={15} color={c.text} />
+          <Txt side="book" size={13} weight="600">{s.portfolioCount ? `View portfolio (${s.portfolioCount})` : 'No portfolio yet'}</Txt>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Book ${s.name}`}
+          onPress={() => router.push(`/book/${s.id}?provider=${p.slug}`)}
+          style={({ pressed }) => ({ height: 42, borderRadius: 10, backgroundColor: c.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}
+        >
+          <CalendarCheck size={15} color={c.onInk} />
+          <Txt size={14} weight="800" color={c.onInk}>Book</Txt>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -130,7 +270,7 @@ export function StoreCard({ v, onPress, km }: { v: Vendor; onPress?: () => void;
           <MapPin size={11} color={c.muted} />
           <Txt size={11} muted side="shop" numberOfLines={1} style={{ flex: 1 }}>{km != null ? `${formatDistance(km)} away` : v.city}</Txt>
         </Row>
-        {km != null ? <Txt size={11} side="shop" color={c.primary} weight="600" numberOfLines={1}>{km <= FAR_KM ? `${naira(deliveryFeeFrom(km))} delivery` : ''}{km <= NEAR_KM ? ' · Local' : ''}</Txt> : null}
+        {km != null && km <= NEAR_KM ? <Txt size={11} side="shop" color={c.success} weight="700" numberOfLines={1}>Nearby</Txt> : null}
         {v.reviews?.total ? (
           <Row gap={3}>
             <ThumbsUp size={11} color={c.success} />

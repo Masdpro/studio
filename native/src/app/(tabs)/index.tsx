@@ -1,181 +1,195 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Bell, CalendarDays, ChevronRight, Clock, Dumbbell, GraduationCap, Camera, Hammer, Home as HomeIcon, PartyPopper, Scissors, Shirt, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react-native';
+import { Bell, CalendarDays, ChevronDown, Clock, MapPin, ShoppingBag, Sparkles, Store as StoreIcon, UserRound } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { percentOff, ProductCard, ProviderCard, StoreCard, useGridWidth } from '@/components/cards';
+import { ProductCard, ServiceCard, StoreCard, useGridWidth, useQuickAdd } from '@/components/cards';
+import { ALL_PLACES, FilterField, FilterSheet, HomeSearch, LocationPicker, Picker, type Place } from '@/components/HomeFilters';
 import { QuickTour, useQuickTour } from '@/components/QuickTour';
-import { SideSwitch } from '@/components/SideSwitch';
-import { Chip, Empty, ErrorNote, IconButton, Img, Loading, Row, SearchBar, Section, Txt } from '@/components/ui';
+import { Empty, ErrorNote, Loading, Row, Txt, tap } from '@/components/ui';
 import { BOOKING_STATUS, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
-import { useProviderDistances, useShopDistances } from '@/lib/distance';
-import { initials, SERVICE_CATEGORIES } from '@/lib/service-categories';
+import { distanceKm, useProviderDistances, useShopDistances } from '@/lib/distance';
+import { categoryLabel, initials } from '@/lib/service-categories';
 import { useSession } from '@/lib/session';
 import { useAutoLocation } from '@/lib/my-location';
 import { useSide } from '@/lib/side';
-import { glassShadow, radius, TAB_BAR_SPACE } from '@/lib/theme';
-import type { Product } from '@/lib/types';
+import { font, radius, TAB_BAR_SPACE } from '@/lib/theme';
+import type { Branch, Product, PublicProvider, PublicService } from '@/lib/types';
+import { vendorMatchesQuery, vendorsInLocation } from '@/lib/vendor-search';
 
 const PAD = 20;
+const ALL = 'All';
 
+/** Logo, the Shop / Book switch beside it and the notification bell (as on the website on phones). */
 function Header() {
-  const { c, side } = useSide();
+  const { c, side, setSide } = useSide();
   const { user } = useSession();
   const insets = useSafeAreaInsets();
   const notes = useGet<{ notifications: { read: boolean }[] }>(['notifications'], user ? '/api/notifications' : null);
   const unread = notes.data?.notifications.filter((n) => !n.read).length ?? 0;
-  const first = user?.name?.split(' ')[0];
-  const shop = side === 'shop';
+  const pill = (v: 'shop' | 'book', label: string) => {
+    const on = side === v;
+    return (
+      <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { if (!on) { tap(); setSide(v); } }} style={{ height: 24, minWidth: 50, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (c.dark ? c.onInk : c.primary) : 'transparent' }}>
+        <Txt size={11} weight="600" color={on ? (c.dark ? c.ink : c.onPrimary) : c.muted}>{label}</Txt>
+      </Pressable>
+    );
+  };
   return (
-    <View style={{ paddingTop: insets.top + 12, paddingHorizontal: PAD, gap: 18 }}>
+    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: PAD, paddingBottom: 6 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Txt size={12} muted weight="500">{first ? `Hello, ${first}` : 'Welcome to Closebuy'}</Txt>
-          <Txt size={20} weight="800" style={{ letterSpacing: -0.4 }}>{shop ? 'What do you need today?' : 'Book a pro near you'}</Txt>
-        </View>
-        <IconButton label={unread ? `Notifications, ${unread} unread` : 'Notifications'} badge={!!unread} icon={<Bell color={c.text} size={20} />} onPress={() => router.push(user ? '/notifications' : '/sign-in')} />
+        <Row gap={6}>
+          <Image source={require('../../../assets/logo-mark.png')} style={{ width: 30, height: 39 }} contentFit="contain" accessibilityLabel="Closebuy" />
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 2, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.soft }}>
+            {pill('shop', 'Shop')}
+            {pill('book', 'Book')}
+          </View>
+        </Row>
+        <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'} hitSlop={10} onPress={() => router.push(user ? '/notifications' : '/sign-in')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <Bell color={c.text} size={21} />
+          {unread ? <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: c.danger }} /> : null}
+        </Pressable>
       </Row>
-      <SideSwitch />
-      <SearchBar
-        placeholder={shop ? 'Search food, fashion, beauty…' : 'Hair, cleaning, repairs, lessons…'}
-        onPress={() => router.push('/search')}
-        right={
-          shop ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Search and filter" onPress={() => router.push('/search')} style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
-              <SlidersHorizontal size={20} color={c.onPrimary} />
-            </Pressable>
-          ) : undefined
-        }
-      />
     </View>
   );
 }
 
-/** The dark Awoof card at the top of the Shop side. */
-function DealsHero({ deals, onPress }: { deals: Product[]; onPress: () => void }) {
+/** A section title with an icon, like the website's ("Explore Local Items"). */
+function Title({ icon, title, right, onPress, open }: { icon: React.ReactNode; title: string; right?: React.ReactNode; onPress?: () => void; open?: boolean }) {
   const { c } = useSide();
-  const best = deals.reduce<string | null>((top, p) => {
-    const o = percentOff(p);
-    return o && (!top || parseInt(o.slice(1), 10) > parseInt(top.slice(1), 10)) ? o : top;
-  }, null);
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ borderRadius: radius.xl, backgroundColor: c.ink, borderWidth: 1, borderColor: c.inkBorder, ...glassShadow, padding: 20, flexDirection: 'row', alignItems: 'flex-end', gap: 12, opacity: pressed ? 0.92 : 1 })}>
-      <View style={{ flex: 1, gap: 8 }}>
-        <View style={{ alignSelf: 'flex-start', backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-          <Txt size={11} weight="800" color={c.onPrimary} style={{ letterSpacing: 0.6 }}>AWOOF DEALS</Txt>
-        </View>
-        <Txt size={21} weight="800" color={c.onInk} style={{ letterSpacing: -0.3, lineHeight: 26 }}>Today’s best prices near you</Txt>
-        <View style={{ alignSelf: 'flex-start', marginTop: 4, height: 40, paddingHorizontal: 16, borderRadius: 12, backgroundColor: c.primary, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Txt size={13} weight="700" color={c.onPrimary}>Shop {deals.length} deals</Txt>
-          <ChevronRight size={14} color={c.onPrimary} />
-        </View>
-      </View>
-      {best ? (
-        <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Txt size={11} weight="700" color={c.onPrimary}>up to</Txt>
-          <Txt size={24} weight="800" color={c.onPrimary} style={{ letterSpacing: -0.6, lineHeight: 28 }}>{best}</Txt>
-        </View>
-      ) : null}
-    </Pressable>
+    <Row style={{ justifyContent: 'space-between', paddingHorizontal: PAD, marginBottom: 14 }}>
+      <Pressable disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityState={onPress ? { expanded: open } : undefined} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+        {icon}
+        <Txt size={21} weight="800" numberOfLines={1} style={{ letterSpacing: -0.4, flexShrink: 1 }}>{title}</Txt>
+        {onPress ? <ChevronDown size={18} color={c.muted} style={{ transform: [{ rotate: open ? '0deg' : '-90deg' }] }} /> : null}
+      </Pressable>
+      {right}
+    </Row>
   );
 }
 
-const AWOOF = '__awoof';
+/** Areas shops and branches trade in, for the location filter. */
+function areasOf(vendors: { locationTag?: string }[], branches: Branch[]) {
+  return Array.from(new Set([...vendors.map((v) => v.locationTag), ...branches.map((b) => b.locationTag)].filter((x): x is string => !!x))).sort();
+}
 
 function ShopHome() {
   const { c } = useSide();
   const { data, isLoading, error, refetch, isRefetching } = useCatalog();
-  const [cat, setCat] = useState<string | null>(null);
-  const [shown, setShown] = useState(24);
   const w = useGridWidth();
-  const vendorById = useMemo(() => new Map((data?.vendors ?? []).map((v) => [v.id, v])), [data]);
+  const quick = useQuickAdd();
+  const [search, setSearch] = useState('');
+  const [place, setPlace] = useState<Place>(ALL_PLACES);
+  const [vendorId, setVendorId] = useState(ALL);
+  const [filters, setFilters] = useState(false);
+  const [shown, setShown] = useState(24);
+  const vendors = data?.vendors ?? [];
+  const branches = data?.branches ?? [];
+  const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
+  const branchesByVendor = useMemo(() => {
+    const m = new Map<string, Branch[]>();
+    for (const b of branches) m.set(b.vendorId, [...(m.get(b.vendorId) ?? []), b]);
+    return m;
+  }, [branches]);
+  const areas = useMemo(() => areasOf(vendors, branches), [vendors, branches]);
+  // How far each shop is from the shopper's delivery address (for "x km away" and the Nearby tag).
   const distances = useShopDistances();
-  // Nearest shops first (those with a map pin), then the rest.
-  const shops = useMemo(
-    () => [...(data?.vendors ?? [])].sort((a, b) => (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity)).slice(0, 30),
-    [data, distances],
-  );
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const p of data?.products ?? []) if (p.category) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k]) => k);
-  }, [data]);
-  const deals = useMemo(() => (data?.products ?? []).filter((p) => percentOff(p)), [data]);
-  const list = useMemo(() => (cat === AWOOF ? deals : (data?.products ?? []).filter((p) => !cat || p.category === cat)), [data, cat, deals]);
+  // Which shops the location filter lets through, and how far each is from the chosen place.
+  const nearby = useMemo(() => {
+    const f = place.kind === 'all'
+      ? { value: 'all', all: 'all', current: 'here', coords: null }
+      : place.kind === 'area'
+        ? { value: place.area, all: 'all', current: 'here', coords: null }
+        : { value: 'here', all: 'all', current: 'here', coords: { latitude: place.latitude, longitude: place.longitude }, address: place.address };
+    return vendorsInLocation(vendors, branchesByVendor, f);
+  }, [vendors, branchesByVendor, place]);
+  const words = useMemo(() => search.toLowerCase().split(/\s+/).filter(Boolean), [search]);
+  const vendorText = (id: string, q: string) => {
+    const v = vendorById.get(id);
+    return !!v && vendorMatchesQuery(v, branchesByVendor.get(id) ?? [], q);
+  };
+  const products = useMemo(() => {
+    const list = (data?.products ?? []).filter((p) => {
+      if (vendorId !== ALL && p.vendorId !== vendorId) return false;
+      if (nearby.ids && !nearby.ids.has(p.vendorId)) return false;
+      if (!words.length) return true;
+      return words.every((q) => `${p.name} ${p.description} ${p.category ?? ''}`.toLowerCase().includes(q) || vendorText(p.vendorId, q));
+    });
+    // Near a place: closest shops first (shops without a pin go last).
+    return nearby.radiusKm !== null ? list.sort((a, b) => (nearby.km.get(a.vendorId) ?? Infinity) - (nearby.km.get(b.vendorId) ?? Infinity)) : list;
+  }, [data, vendorId, nearby, words]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Shops whose name or address matches the search.
+  const stores = useMemo(() => (search.trim() ? vendors.filter((v) => (!nearby.ids || nearby.ids.has(v.id)) && vendorMatchesQuery(v, branchesByVendor.get(v.id) ?? [], search)) : []), [search, vendors, branchesByVendor, nearby]);
+  const kmFor = (vendorIdOf: string) => (place.kind === 'point' ? nearby.km.get(vendorIdOf) : distances.get(vendorIdOf));
   const rows = useMemo(() => {
-    const out: (typeof list)[] = [];
-    const items = list.slice(0, shown);
+    const out: Product[][] = [];
+    const items = products.slice(0, shown);
     for (let i = 0; i < items.length; i += 2) out.push(items.slice(i, i + 2));
     return out;
-  }, [list, shown]);
-  const [listY, setListY] = useState(0);
-  const [ref, setRef] = useState<FlatList<Product[]> | null>(null);
-  const showDeals = () => {
-    setCat(AWOOF);
-    ref?.scrollToOffset({ offset: listY, animated: true });
-  };
+  }, [products, shown]);
+  const active = (place.kind !== 'all' ? 1 : 0) + (vendorId !== ALL ? 1 : 0);
+  const vendorOptions = useMemo(
+    () => [{ value: ALL, label: 'All vendors' }, ...vendors.filter((v) => !nearby.ids || nearby.ids.has(v.id)).map((v) => ({ value: v.id, label: v.businessName })).sort((a, b) => a.label.localeCompare(b.label))],
+    [vendors, nearby],
+  );
 
   return (
-    <FlatList
-      ref={setRef}
-      data={rows}
-      keyExtractor={(r) => r[0].id}
-      onEndReached={() => setShown((n) => (n < list.length ? n + 24 : n))}
-      onEndReachedThreshold={1.5}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={c.primary} colors={[c.primary]} />}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
-      ListHeaderComponent={
-        <View>
-          <Header />
-          <View style={{ paddingHorizontal: PAD, paddingTop: 20 }}>
-            {error ? <ErrorNote error={error} onRetry={refetch} /> : null}
-            {isLoading ? <Loading /> : null}
-            {deals.length ? <DealsHero deals={deals} onPress={showDeals} /> : null}
+    <>
+      <FlatList
+        data={rows}
+        keyExtractor={(r) => r[0].id}
+        onEndReached={() => setShown((n) => (n < products.length ? n + 24 : n))}
+        onEndReachedThreshold={1.5}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={c.primary} colors={[c.primary]} />}
+        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
+        ListHeaderComponent={
+          <View>
+            <Header />
+            <View style={{ paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 22 }}>
+              <HomeSearch side="shop" value={search} onChange={setSearch} placeholder="Search items or shops…" activeCount={active} onFilters={() => setFilters(true)} />
+              {error ? <View style={{ marginTop: 14 }}><ErrorNote error={error} onRetry={refetch} /></View> : null}
+              {isLoading ? <Loading /> : null}
+            </View>
+            {stores.length ? (
+              <View style={{ marginBottom: 26 }}>
+                <Title icon={<StoreIcon size={22} color={c.primary} />} title={`Stores (${stores.length})`} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD }}>
+                  {stores.map((v) => <StoreCard key={v.id} v={v} km={kmFor(v.id)} />)}
+                </ScrollView>
+              </View>
+            ) : null}
+            <Title icon={<ShoppingBag size={22} color={c.primary} />} title="Explore Local Items" />
+            {!isLoading && !products.length ? <Empty title="No items found" body="Try adjusting your search or filters." /> : null}
           </View>
-          {data?.vendors?.length ? (
-            <Section title={distances.size ? 'Near you' : 'Shops'} pad={PAD}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD }}>
-                {shops.map((v) => (
-                  <StoreCard key={v.id} v={v} km={distances.get(v.id)} />
-                ))}
-              </ScrollView>
-            </Section>
-          ) : null}
-          {data?.markets?.length ? (
-            <Section title="Markets" pad={PAD}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD }}>
-                {data.markets.map((m) => (
-                  <Pressable key={m.id} accessibilityRole="button" onPress={() => router.push(`/market/${m.id}`)} style={{ marginRight: 12, width: 220 }}>
-                    <Img uri={m.imageUrl} style={{ width: 220, height: 120 }} radius={radius.lg} />
-                    <Txt weight="700" size={14} style={{ marginTop: 8 }} numberOfLines={1}>{m.name}</Txt>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </Section>
-          ) : null}
-          <View onLayout={(e) => setListY(e.nativeEvent.layout.y)}>
-            <Section title={cat === AWOOF ? 'Awoof deals' : 'Popular now'} pad={PAD}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD }} style={{ marginBottom: 14 }}>
-                <Chip label="All" active={!cat} onPress={() => setCat(null)} />
-                {deals.length ? <Chip label="Awoof" active={cat === AWOOF} onPress={() => setCat(cat === AWOOF ? null : AWOOF)} /> : null}
-                {categories.map((k) => (
-                  <Chip key={k} label={k} active={cat === k} onPress={() => setCat(cat === k ? null : k)} />
-                ))}
-              </ScrollView>
-            </Section>
-          </View>
-          {!isLoading && !list.length ? <Empty title="No products yet" body="Check back soon." /> : null}
-        </View>
-      }
-      renderItem={({ item }) => (
-        <Row gap={12} style={{ paddingHorizontal: PAD, marginBottom: 12, alignItems: 'stretch' }}>
-          {item.map((p) => (
-            <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={distances.get(p.vendorId)} />
-          ))}
-        </Row>
-      )}
-    />
+        }
+        renderItem={({ item }) => (
+          <Row gap={12} style={{ paddingHorizontal: PAD, marginBottom: 12, alignItems: 'stretch' }}>
+            {item.map((p) => (
+              <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={kmFor(p.vendorId)} onAdd={quick.add} added={quick.added === p.id} />
+            ))}
+          </Row>
+        )}
+      />
+      <FilterSheet
+        side="shop"
+        visible={filters}
+        onClose={() => setFilters(false)}
+        onClear={() => { setPlace(ALL_PLACES); setVendorId(ALL); }}
+        resultLabel={`Show ${products.length} item${products.length === 1 ? '' : 's'}`}
+      >
+        <FilterField side="shop" icon={<MapPin size={16} color={c.primary} />} title="City or area">
+          <LocationPicker side="shop" value={place} areas={areas} onChange={(p) => { setPlace(p); setVendorId(ALL); }} />
+          {place.kind === 'point' && nearby.radiusKm !== null ? <Txt size={12} muted>Showing shops within {nearby.radiusKm} km, nearest first.</Txt> : null}
+        </FilterField>
+        <FilterField side="shop" icon={<StoreIcon size={16} color={c.primary} />} title="Vendor">
+          <Picker side="shop" value={vendorId} options={vendorOptions} onChange={setVendorId} />
+        </FilterField>
+      </FilterSheet>
+    </>
   );
 }
 
@@ -223,73 +237,89 @@ function NextBooking() {
   );
 }
 
-const CATEGORY_ICON: Record<string, LucideIcon> = {
-  beauty: Scissors,
-  repairs: Hammer,
-  home: HomeIcon,
-  tailoring: Shirt,
-  events: PartyPopper,
-  fitness: Dumbbell,
-  lessons: GraduationCap,
-  photo: Camera,
-  other: Sparkles,
-};
-const SHORT: Record<string, string> = { beauty: 'Beauty', repairs: 'Repairs', home: 'Home', tailoring: 'Tailoring', events: 'Events', fitness: 'Fitness', lessons: 'Lessons', photo: 'Photos', other: 'Other' };
+
+type Listing = { p: PublicProvider; s: PublicService };
 
 function BookHome() {
   const { data, isLoading, error, refetch, isRefetching } = useCatalog();
   const { c } = useSide();
-  const [cat, setCat] = useState<string | null>(null);
   const km = useProviderDistances();
-  // Nearest first when we know where the customer is.
+  const [search, setSearch] = useState('');
+  const [place, setPlace] = useState<Place>(ALL_PLACES);
+  const [pro, setPro] = useState(ALL);
+  const [filters, setFilters] = useState(false);
+  const all = data?.providers ?? [];
+  const areas = useMemo(() => Array.from(new Set(all.map((p) => p.area).filter(Boolean))).sort(), [all]);
+  const words = useMemo(() => search.toLowerCase().split(/\s+/).filter(Boolean), [search]);
+  // Distance from the chosen place (or from the customer's address), nearest first.
+  const kmOf = (p: PublicProvider) =>
+    place.kind === 'point' ? (p.near ? distanceKm({ lat: place.latitude, lng: place.longitude }, p.near) : undefined) : km.get(p.id);
   const providers = useMemo(
-    () => (data?.providers ?? []).filter((p) => !cat || p.category === cat).sort((a, b) => (km.get(a.id) ?? Infinity) - (km.get(b.id) ?? Infinity)),
-    [data, cat, km],
+    () =>
+      all
+        .filter((p) => {
+          if (place.kind === 'area' && p.area !== place.area) return false;
+          if (place.kind === 'point') {
+            const d = p.near ? distanceKm({ lat: place.latitude, lng: place.longitude }, p.near) : null;
+            if (d === null || d > 20) return false;
+          }
+          if (pro !== ALL && p.slug !== pro) return false;
+          if (!words.length) return true;
+          const hay = [p.businessName, p.tagline, p.area, categoryLabel(p.category), ...p.services.map((s) => s.name)].join(' ').toLowerCase();
+          return words.every((w) => hay.includes(w));
+        })
+        .sort((a, b) => (kmOf(a) ?? Infinity) - (kmOf(b) ?? Infinity)),
+    [all, place, pro, words, km], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const used = new Set((data?.providers ?? []).map((p) => p.category));
-  const cats = SERVICE_CATEGORIES.filter((k) => used.has(k.id));
+  const listings: Listing[] = useMemo(
+    () => providers.flatMap((p) => p.services.filter((s) => !words.length || words.every((w) => [s.name, s.description, p.businessName, p.tagline, p.area, categoryLabel(p.category)].join(' ').toLowerCase().includes(w))).map((s) => ({ p, s }))),
+    [providers, words],
+  );
+  const active = (place.kind !== 'all' ? 1 : 0) + (pro !== ALL ? 1 : 0);
+  const proOptions = useMemo(() => [{ value: ALL, label: 'All professionals' }, ...all.filter((p) => place.kind !== 'area' || p.area === place.area).map((p) => ({ value: p.slug, label: p.businessName }))], [all, place]);
   return (
-    <FlatList
-      data={providers}
-      keyExtractor={(p) => p.id}
-      style={{ backgroundColor: c.bg }}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={c.primary} colors={[c.primary]} />}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
-      ListHeaderComponent={
-        <View>
-          <Header />
-          <View style={{ paddingHorizontal: PAD, paddingTop: 20, gap: 20 }}>
-            {error ? <ErrorNote error={error} onRetry={refetch} /> : null}
-            {isLoading ? <Loading /> : null}
-            <NextBooking />
-            {cats.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
-                {cats.map((k) => {
-                  const Icon = CATEGORY_ICON[k.id] ?? Sparkles;
-                  const on = cat === k.id;
-                  return (
-                    <Pressable key={k.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={k.label} onPress={() => setCat(on ? null : k.id)} style={{ width: '25%', alignItems: 'center', gap: 6 }}>
-                      <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: on ? c.ink : c.card, borderWidth: 1, borderColor: on ? c.ink : c.border, alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon size={24} color={on ? c.onInk : c.primary} strokeWidth={1.8} />
-                      </View>
-                      <Txt size={11} weight={on ? '700' : '600'}>{SHORT[k.id] ?? k.label}</Txt>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
+    <>
+      <FlatList
+        data={listings}
+        keyExtractor={(l) => l.s.id}
+        style={{ backgroundColor: c.bg }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={c.primary} colors={[c.primary]} />}
+        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
+        ListHeaderComponent={
+          <View>
+            <Header />
+            <View style={{ paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 22, gap: 16 }}>
+              <HomeSearch side="book" value={search} onChange={setSearch} placeholder="Search services…" activeCount={active} onFilters={() => setFilters(true)} />
+              {error ? <ErrorNote error={error} onRetry={refetch} /> : null}
+              {isLoading ? <Loading /> : null}
+              <NextBooking />
+            </View>
+            <Title icon={<Sparkles size={22} color={c.primary} />} title="Explore Local Services" />
+            {!isLoading && !listings.length ? <Empty title="No services found" body="Try adjusting your search or filters to see more results." /> : null}
           </View>
-          <Section title={cat ? SERVICE_CATEGORIES.find((k) => k.id === cat)?.label ?? 'Businesses' : 'Top businesses near you'} pad={PAD}>
-            {!isLoading && !providers.length ? <Empty title="No businesses here yet" body="New service businesses are joining every week." /> : null}
-          </Section>
-        </View>
-      }
-      renderItem={({ item }) => (
-        <View style={{ paddingHorizontal: PAD }}>
-          <ProviderCard p={item} km={km.get(item.id)} />
-        </View>
-      )}
-    />
+        }
+        renderItem={({ item }) => (
+          <View style={{ paddingHorizontal: PAD, marginBottom: 16 }}>
+            <ServiceCard p={item.p} s={item.s} km={kmOf(item.p)} />
+          </View>
+        )}
+      />
+      <FilterSheet
+        side="book"
+        visible={filters}
+        onClose={() => setFilters(false)}
+        onClear={() => { setPlace(ALL_PLACES); setPro(ALL); }}
+        resultLabel={`Show ${listings.length} service${listings.length === 1 ? '' : 's'}`}
+      >
+        <FilterField side="book" icon={<MapPin size={16} color={c.primary} />} title="City or area">
+          <LocationPicker side="book" value={place} areas={areas} onChange={(p) => { setPlace(p); setPro(ALL); }} />
+        </FilterField>
+        <FilterField side="book" icon={<UserRound size={16} color={c.primary} />} title="Professional">
+          <Picker side="book" value={pro} options={proOptions} onChange={setPro} />
+        </FilterField>
+      </FilterSheet>
+    </>
   );
 }
 
