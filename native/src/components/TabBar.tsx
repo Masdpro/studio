@@ -1,19 +1,26 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { router } from 'expo-router';
+import { House, Receipt, ShoppingCart, User, Wallet } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCart } from '@/lib/cart';
 import { useSide } from '@/lib/side';
 import { font } from '@/lib/theme';
+import { TourTarget } from './Spotlight';
 import { tap } from './ui';
 
-/** The floating, rounded tab bar (dark on the Shop side, frosted navy on the Book side). */
-export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+type Item = { key: string; label: string; icon: (color: string) => ReactNode; badge?: number | string; focused: boolean; onPress: () => void };
+
+/** The floating, rounded tab bar itself (cream on the Shop side, frosted navy on the Book side). */
+function TabBarView({ items, bottom }: { items: Item[]; bottom: number }) {
   const { c, side } = useSide();
   const shop = side === 'shop';
-  const routes = state.routes.filter((r) => !(descriptors[r.key]?.options as { hidden?: boolean })?.hidden);
   const bg = shop ? 'rgba(251,251,239,0.82)' : 'rgba(27,30,39,0.94)';
   const active = shop ? c.primary : c.text;
   const idle = c.muted;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) + 4 }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: Math.max(bottom, 12) + 4 }}>
       <View
         accessibilityRole="tablist"
         style={[
@@ -22,41 +29,78 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
           Platform.OS === 'web' && ({ backdropFilter: 'blur(18px)' } as object),
         ]}
       >
-        {routes.map((route) => {
-          const { options } = descriptors[route.key];
-          const focused = state.routes[state.index]?.key === route.key;
-          const color = focused ? active : idle;
-          const label = typeof options.title === 'string' ? options.title : route.name;
-          const badge = options.tabBarBadge;
-          const press = () => {
-            const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !e.defaultPrevented) {
-              tap();
-              navigateToTab(route.key);
-            }
-          };
+        {items.map((it) => {
+          const color = it.focused ? active : idle;
           return (
-            <Pressable
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              accessibilityLabel={badge ? `${label}, ${badge}` : label}
-              onPress={press}
-              style={{ flex: 1, height: 56, marginHorizontal: 2, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: focused && shop ? c.primarySoft : 'transparent' }}
-            >
-              <View>
-                {options.tabBarIcon?.({ focused, color, size: 22 })}
-                {badge != null ? (
-                  <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: c.onPrimary, fontSize: 10, ...font('800') }}>{badge}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text numberOfLines={1} style={{ color, fontSize: 10, ...font(focused ? '800' : '600') }}>{label}</Text>
-            </Pressable>
+            <TourTarget key={it.key} id={`tab-${it.key}`} style={{ flex: 1 }}>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: it.focused }}
+                accessibilityLabel={it.badge ? `${it.label}, ${it.badge}` : it.label}
+                onPress={it.onPress}
+                style={{ height: 56, marginHorizontal: 2, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: it.focused && shop ? c.primarySoft : 'transparent' }}
+              >
+                <View>
+                  {it.icon(color)}
+                  {it.badge != null ? (
+                    <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: c.onPrimary, fontSize: 10, ...font('800') }}>{it.badge}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text numberOfLines={1} style={{ color, fontSize: 10, ...font(it.focused ? '800' : '600') }}>{it.label}</Text>
+              </Pressable>
+            </TourTarget>
           );
         })}
       </View>
     </View>
   );
+}
+
+/** The tab bar on the main tabs (Home, Orders, Cart, Wallet, Account). */
+export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const routes = state.routes.filter((r) => !(descriptors[r.key]?.options as { hidden?: boolean })?.hidden);
+  const items: Item[] = routes.map((route) => {
+    const { options } = descriptors[route.key];
+    const focused = state.routes[state.index]?.key === route.key;
+    return {
+      key: route.name,
+      label: typeof options.title === 'string' ? options.title : route.name,
+      icon: (color) => options.tabBarIcon?.({ focused, color, size: 22 }),
+      badge: options.tabBarBadge,
+      focused,
+      onPress: () => {
+        const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (!focused && !e.defaultPrevented) {
+          tap();
+          navigateToTab(route.key);
+        }
+      },
+    };
+  });
+  return <TabBarView items={items} bottom={insets.bottom} />;
+}
+
+/**
+ * The same tab bar on screens outside the main tabs (like a business dashboard), so the app looks the
+ * same everywhere. `current` is the tab to show as selected.
+ */
+export function AppTabBar({ current = 'account' }: { current?: 'index' | 'activity' | 'cart' | 'wallet' | 'account' }) {
+  const insets = useSafeAreaInsets();
+  const { side } = useSide();
+  const { count } = useCart();
+  const shop = side === 'shop';
+  const to = (path: string) => () => {
+    tap();
+    router.navigate(path as never);
+  };
+  const items: Item[] = [
+    { key: 'index', label: 'Home', icon: (c) => <House color={c} size={22} />, focused: current === 'index', onPress: to('/') },
+    { key: 'activity', label: shop ? 'Orders' : 'Bookings', icon: (c) => <Receipt color={c} size={22} />, focused: current === 'activity', onPress: to('/activity') },
+    ...(shop ? [{ key: 'cart', label: 'Cart', icon: (c: string) => <ShoppingCart color={c} size={22} />, badge: count || undefined, focused: current === 'cart', onPress: to('/cart') }] : []),
+    { key: 'wallet', label: 'Wallet', icon: (c) => <Wallet color={c} size={22} />, focused: current === 'wallet', onPress: to('/wallet') },
+    { key: 'account', label: 'Account', icon: (c) => <User color={c} size={22} />, focused: current === 'account', onPress: to('/account') },
+  ];
+  return <TabBarView items={items} bottom={insets.bottom} />;
 }

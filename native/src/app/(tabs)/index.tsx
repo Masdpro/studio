@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Bell, CalendarDays, ChevronDown, Clock, MapPin, ShoppingBag, Sparkles, Store as StoreIcon, UserRound } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductCard, ServiceCard, StoreCard, useGridWidth, useQuickAdd } from '@/components/cards';
 import { ALL_PLACES, FilterField, FilterSheet, HomeSearch, LocationPicker, Picker, type Place } from '@/components/HomeFilters';
-import { QuickTour, useQuickTour } from '@/components/QuickTour';
+import { useQuickTour } from '@/components/QuickTour';
+import { SpotlightTour, TourTarget, type TourStep } from '@/components/Spotlight';
 import { Empty, ErrorNote, Loading, Row, Txt, tap } from '@/components/ui';
 import { BOOKING_STATUS, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
@@ -42,15 +43,19 @@ function Header() {
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={6}>
           <Image source={require('../../../assets/logo-mark.png')} style={{ width: 30, height: 39 }} contentFit="contain" accessibilityLabel="Closebuy" />
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 2, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.soft }}>
-            {pill('shop', 'Shop')}
-            {pill('book', 'Book')}
-          </View>
+          <TourTarget id="side-switch">
+            <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 2, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.soft }}>
+              {pill('shop', 'Shop')}
+              {pill('book', 'Book')}
+            </View>
+          </TourTarget>
         </Row>
+        <TourTarget id="bell">
         <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'} hitSlop={10} onPress={() => router.push(user ? '/notifications' : '/sign-in')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
           <Bell color={c.text} size={21} />
           {unread ? <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: c.danger }} /> : null}
         </Pressable>
+        </TourTarget>
       </Row>
     </View>
   );
@@ -150,7 +155,9 @@ function ShopHome() {
           <View>
             <Header />
             <View style={{ paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 22 }}>
+              <TourTarget id="search">
               <HomeSearch side="shop" value={search} onChange={setSearch} placeholder="Search items or shops…" activeCount={active} onFilters={() => setFilters(true)} />
+              </TourTarget>
               {error ? <View style={{ marginTop: 14 }}><ErrorNote error={error} onRetry={refetch} /></View> : null}
               {isLoading ? <Loading /> : null}
             </View>
@@ -166,10 +173,10 @@ function ShopHome() {
             {!isLoading && !products.length ? <Empty title="No items found" body="Try adjusting your search or filters." /> : null}
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <Row gap={12} style={{ paddingHorizontal: PAD, marginBottom: 12, alignItems: 'stretch' }}>
-            {item.map((p) => (
-              <ProductCard key={p.id} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={kmFor(p.vendorId)} onAdd={quick.add} added={quick.added === p.id} />
+            {item.map((p, n) => (
+              <ProductCard key={p.id} tour={index === 0 && n === 0} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={kmFor(p.vendorId)} onAdd={quick.add} added={quick.added === p.id} />
             ))}
           </Row>
         )}
@@ -323,15 +330,34 @@ function BookHome() {
   );
 }
 
+/** The first-time tour: lights up the real buttons on Home one at a time and says what each does. */
+const HOME_TOUR: TourStep[] = [
+  { title: 'Welcome to Closebuy', body: 'Let’s take a minute to show you around, so you know where everything is. Tap Next to start.' },
+  { target: 'side-switch', title: 'Shop or Book', body: 'Shop is for things you buy from shops and markets near you. Switch to Book for services like hair, nails, repairs and cleaning.' },
+  { target: 'search', title: 'Search', body: 'Type what you need, like “cake” or “ankara”, or a shop’s name. The list updates as you type.' },
+  { target: 'filters', title: 'Filters', body: 'Tap here to choose a city or area, use Near me, type an address, or see one shop’s items only.' },
+  { target: 'product', title: 'An item', body: 'Each photo shows the shop and how far it is from you. A green Nearby tag means it’s close. Tap the card to see details, colours and sizes.' },
+  { target: 'add-to-cart', title: 'Add to Cart', body: 'Puts the item straight in your cart. If it comes in colours or sizes, we open it first so you can choose.' },
+  { target: 'tab-cart', title: 'Cart and checkout', body: 'Check out here. Choose delivery (priced by distance, from ₦1,000) or pick it up yourself, then pay online or from your wallet.' },
+  { target: 'tab-activity', title: 'Orders', body: 'Follow your order and your rider live, find your pickup code, or send a rider on an errand to buy something for you.' },
+  { target: 'tab-wallet', title: 'Wallet', body: 'Top up to pay faster at checkout. Refunds come back here, and you can withdraw to your bank.' },
+  { target: 'bell', title: 'Notifications', body: 'Order updates, booking reminders and messages from shops show up here.' },
+  { title: 'You’re all set', body: 'You can replay this tour any time from Account → App tour.' },
+];
+
 export default function Home() {
-  const { side, c } = useSide();
+  const { side, setSide, c } = useSide();
   const tour = useQuickTour();
+  // The tour walks through the Shop side first.
+  useEffect(() => {
+    if (tour.open && side !== 'shop') setSide('shop');
+  }, [tour.open]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ask for location once, after the first-time tour is closed, then keep the delivery address set to where the customer is.
   useAutoLocation(tour.ready && !tour.open);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {side === 'shop' ? <ShopHome /> : <BookHome />}
-      <QuickTour visible={tour.open} onClose={tour.close} />
+      <SpotlightTour visible={tour.open && side === 'shop'} steps={HOME_TOUR} onClose={tour.close} doneLabel="Start shopping" />
     </View>
   );
 }

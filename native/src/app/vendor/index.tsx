@@ -1,9 +1,11 @@
 import { router, Stack } from 'expo-router';
-import { AlertTriangle, BarChart3, ThumbsUp, ChevronRight, ClipboardList, GitBranch, MapPin, Package, Store, Wallet } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, CircleHelp, ClipboardList, GitBranch, MapPin, Package, Plus, Store, ThumbsUp, Wallet } from 'lucide-react-native';
 import { View } from 'react-native';
-import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
+import { DashboardHeader } from '@/components/Dashboard';
+import { QuickTour, replayTour, useQuickTour } from '@/components/QuickTour';
+import { AppTabBar } from '@/components/TabBar';
 import { ApprovalBanner, Stat } from '@/components/Stat';
-import { Card, Img, ListItem, Row, Screen, Txt } from '@/components/ui';
+import { Card, Img, Row, Screen, Txt } from '@/components/ui';
 import { useRoleApproval } from '@/lib/business';
 import { useGet } from '@/lib/query';
 import { useColors } from '@/lib/side';
@@ -24,11 +26,27 @@ export default function VendorHome() {
   const waiting = orders.data?.orders.filter((o) => o.status === 'Pending').length ?? 0;
   const preparing = orders.data?.orders.filter((o) => o.status === 'Processing').length ?? 0;
   const low = restock.length;
-  const chev = <ChevronRight color={c.muted} size={18} />;
   return (
-    <Screen side="shop" edges={[]} refreshing={orders.isRefetching} onRefresh={() => { orders.refetch(); stats.refetch(); products.refetch(); stock.refetch(); }}>
-      <Stack.Screen options={{ title: 'My store', headerRight: () => <TourButton kind="vendor" /> }} />
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <Screen side="shop" tabs refreshing={orders.isRefetching} onRefresh={() => { orders.refetch(); stats.refetch(); products.refetch(); stock.refetch(); }}>
+      <Stack.Screen options={{ headerShown: false }} />
       <QuickTour kind="vendor" visible={tour.open} onClose={tour.close} />
+      <DashboardHeader
+        side="shop"
+        title="My store"
+        action={{ icon: Plus, label: 'Add a product', onPress: () => router.push('/vendor/product/new') }}
+        shortcuts={[
+          { icon: ClipboardList, label: 'Orders', badge: waiting, onPress: () => router.push('/vendor/orders') },
+          { icon: Package, label: 'Products', onPress: () => router.push('/vendor/products') },
+          { icon: BarChart3, label: 'Sales', onPress: () => router.push('/vendor/sales') },
+          { icon: Wallet, label: 'Earnings', onPress: () => router.push('/withdraw') },
+          { icon: Store, label: 'Store', onPress: () => router.push('/vendor/profile') },
+          { icon: GitBranch, label: 'Branches', onPress: () => router.push('/vendor/branches') },
+          { icon: ThumbsUp, label: 'Reviews', onPress: () => router.push('/vendor/reviews') },
+          { icon: CircleHelp, label: 'How it works', onPress: () => replayTour('vendor') },
+        ]}
+      />
+      <View style={{ height: 14 }} />
       <ApprovalBanner side="shop" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
       {noPin ? (
         <Card side="shop" onPress={() => router.push('/vendor/profile')} style={{ marginTop: 12, borderColor: c.primary }}>
@@ -68,16 +86,9 @@ export default function VendorHome() {
         <Stat side="shop" label="Sales" value={naira(stats.data?.total.revenue ?? 0)} />
         <Stat side="shop" label="Low on stock" value={low} tone={low ? 'warn' : undefined} />
       </Row>
-      <Card side="shop" style={{ marginTop: 16 }}>
-        <ListItem icon={<ClipboardList color={c.text} size={20} />} title="Orders" detail={waiting ? `${waiting} waiting for you` : 'Accept, prepare and hand over'} onPress={() => router.push('/vendor/orders')} right={chev} />
-        <ListItem icon={<Package color={c.text} size={20} />} title="Products" detail={`${products.data?.products.length ?? '…'} products`} onPress={() => router.push('/vendor/products')} right={chev} />
-        <ListItem icon={<Store color={c.text} size={20} />} title="Store details" detail="Name, photo, address and hours" onPress={() => router.push('/vendor/profile')} right={chev} />
-        <ListItem icon={<GitBranch color={c.text} size={20} />} title="Branches" detail="Other locations, their pins and logins" onPress={() => router.push('/vendor/branches')} right={chev} />
-        <ListItem icon={<ThumbsUp color={c.text} size={20} />} title="Reviews" detail="What customers say about your shop" onPress={() => router.push('/vendor/reviews')} right={chev} />
-        <ListItem icon={<BarChart3 color={c.text} size={20} />} title="Sales" detail="Orders and revenue by branch, last 30 days" onPress={() => router.push('/vendor/sales')} right={chev} />
-        <ListItem icon={<Wallet color={c.text} size={20} />} title="Earnings and withdrawals" onPress={() => router.push('/withdraw')} right={chev} />
-      </Card>
       <View style={{ height: 10 }} />
     </Screen>
+    <AppTabBar current="account" />
+    </View>
   );
 }

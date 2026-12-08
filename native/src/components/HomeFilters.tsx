@@ -3,9 +3,10 @@ import { Check, ChevronDown, LocateFixed, MapPin, Search, SlidersHorizontal, X }
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 import { api } from '@/lib/api';
-import { getSavedAddress } from '@/lib/my-location';
+import { currentPosition, getSavedAddress } from '@/lib/my-location';
 import { useColors } from '@/lib/side';
 import { font, radius, type Side } from '@/lib/theme';
+import { TourTarget } from './Spotlight';
 import { Button, Row, Sheet, Txt, tap } from './ui';
 
 /**
@@ -15,7 +16,7 @@ import { Button, Row, Sheet, Txt, tap } from './ui';
 export function HomeSearch({ value, onChange, placeholder, side, activeCount, onFilters }: { value: string; onChange: (v: string) => void; placeholder: string; side: Side; activeCount: number; onFilters: () => void }) {
   const c = useColors(side);
   return (
-    <View style={{ height: 52, borderRadius: 16, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, gap: 10 }}>
+    <View style={{ height: 52, borderRadius: 16, backgroundColor: side === 'shop' ? '#ffffff' : c.card, borderWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, gap: 10 }}>
       <Search size={20} color={c.muted} />
       <TextInput
         value={value}
@@ -31,10 +32,12 @@ export function HomeSearch({ value, onChange, placeholder, side, activeCount, on
           <X size={18} color={c.muted} />
         </Pressable>
       ) : null}
+      <TourTarget id="filters">
       <Pressable accessibilityRole="button" accessibilityLabel={activeCount ? `Filters, ${activeCount} on` : 'Filters'} onPress={() => { tap(); onFilters(); }} style={{ width: 48, height: 50, alignItems: 'center', justifyContent: 'center' }}>
         <SlidersHorizontal size={20} color={c.text} />
         {activeCount ? <View style={{ position: 'absolute', top: 12, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: c.danger }} /> : null}
       </Pressable>
+      </TourTarget>
     </View>
   );
 }
@@ -78,7 +81,7 @@ export function Picker<T extends string>({ value, options, onChange, side }: { v
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? '';
   return (
-    <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, overflow: 'hidden' }}>
+    <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: side === 'shop' ? '#ffffff' : c.card, overflow: 'hidden' }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)} style={{ height: 48, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Txt side={side} size={15} numberOfLines={1} style={{ flex: 1 }}>{current}</Txt>
         <ChevronDown size={18} color={c.muted} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
@@ -149,8 +152,9 @@ export function LocationPicker({ value, areas, onChange, side }: { value: Place;
       if (saved?.source === 'auto' && saved.latitude != null && saved.longitude != null) return pick({ kind: 'point', latitude: saved.latitude, longitude: saved.longitude, address: saved.address, mine: true });
       const perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) return setNote('Allow location access in your phone settings to see shops near you.');
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      pick({ kind: 'point', latitude: pos.coords.latitude, longitude: pos.coords.longitude, address: 'Your location', mine: true });
+      const pos = await currentPosition();
+      if (!pos) return setNote('Could not get your location. Turn on Location on your phone, or type your address instead.');
+      pick({ kind: 'point', latitude: pos.latitude, longitude: pos.longitude, address: 'Your location', mine: true });
     } catch {
       setNote('Could not get your location. Try typing your address instead.');
     } finally {
@@ -183,7 +187,7 @@ export function LocationPicker({ value, areas, onChange, side }: { value: Place;
   );
 
   return (
-    <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, overflow: 'hidden' }}>
+    <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: side === 'shop' ? '#ffffff' : c.card, overflow: 'hidden' }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)} style={{ height: 48, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Search size={16} color={c.muted} />
         <Txt side={side} size={15} numberOfLines={1} style={{ flex: 1 }}>{placeLabel(value)}</Txt>

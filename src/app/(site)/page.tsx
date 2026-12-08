@@ -119,7 +119,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               </button>
             </form>
 
-            <div className="mt-4 flex flex-nowrap items-center gap-2 overflow-hidden text-sm sm:flex-wrap">
+            {/* Popular searches and the big buttons are for larger screens; on phones the search box is enough. */}
+            <div className="mt-4 hidden items-center gap-2 overflow-hidden text-sm sm:flex sm:flex-wrap">
               <span className="shrink-0 text-[hsl(var(--ink)/0.55)]">Popular:</span>
               {POPULAR.map((p, i) => (
                 <Link key={p} href={shopSearch(p)} className={`${i >= 3 ? 'hidden sm:inline-block' : ''} shrink-0 whitespace-nowrap rounded-full border border-[hsl(var(--ink)/0.1)] bg-white/60 px-3 py-1 font-medium transition-colors hover:border-[hsl(var(--coral))] hover:text-[hsl(var(--coral-deep))]`}>
@@ -128,7 +129,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               ))}
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="mt-8 hidden flex-wrap items-center gap-x-6 gap-y-3 sm:flex">
               <Link href={SHOP_PATH} className="group inline-flex items-center gap-2 rounded-full bg-[hsl(var(--ink))] px-6 py-3.5 font-semibold text-white shadow-xl shadow-[hsl(var(--ink)/0.25)] transition-transform hover:-translate-y-0.5">
                 Browse the marketplace
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />

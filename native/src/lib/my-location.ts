@@ -37,8 +37,22 @@ export function saveAddress(a: SavedAddress) {
 let locatedThisLaunch = false;
 
 /**
+ * The phone's position: a fresh fix (up to 12 s), else the last one the phone knows.
+ * Null when location is off or no fix is available.
+ */
+export async function currentPosition(): Promise<{ latitude: number; longitude: number } | null> {
+  const fresh = await Promise.race([
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+    new Promise<null>((r) => setTimeout(() => r(null), 12_000)),
+  ]);
+  const pos = fresh ?? (await Location.getLastKnownPositionAsync().catch(() => null));
+  return pos ? { latitude: pos.coords.latitude, longitude: pos.coords.longitude } : null;
+}
+
+/**
  * On landing, asks once to use the phone's location, then keeps the delivery address set to where the
- * customer is (refreshed once per app launch), unless they've chosen an address themselves.
+ * customer is (refreshed once per app launch), unless they've chosen an address themselves. A chosen
+ * address without map coordinates gets them looked up, so distances still work.
  */
 export function useAutoLocation(enabled = true) {
   useEffect(() => {
@@ -46,7 +60,12 @@ export function useAutoLocation(enabled = true) {
     locatedThisLaunch = true;
     (async () => {
       const saved = await getSavedAddress();
-      if (saved?.source === 'manual') return;
+      if (saved?.source === 'manual') {
+        if (saved.latitude != null && saved.longitude != null) return;
+        const f = await api<{ latitude?: number; longitude?: number }>(`/api/geocode/forward?address=${encodeURIComponent(saved.address)}`).catch(() => null);
+        if (f?.latitude != null && f.longitude != null) await saveAddress({ ...saved, latitude: f.latitude, longitude: f.longitude });
+        return;
+      }
       let perm = await Location.getForegroundPermissionsAsync();
       if (!perm.granted) {
         const asked = await AsyncStorage.getItem(ASKED_KEY).catch(() => null);
@@ -55,13 +74,18 @@ export function useAutoLocation(enabled = true) {
         perm = await Location.requestForegroundPermissionsAsync();
         if (!perm.granted) return;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
-      if (!pos) return;
-      const { latitude, longitude } = pos.coords;
+      const pos = await currentPosition();
+      if (!pos) {
+        locatedThisLaunch = false; // location was off or slow: try again next time the home opens
+        return;
+      }
+      const { latitude, longitude } = pos;
       const r = await api<{ address?: string }>(`/api/geocode/reverse?lat=${latitude}&lon=${longitude}`).catch(() => null);
-      if (!r?.address) return;
       if ((await getSavedAddress())?.source === 'manual') return; // they chose one meanwhile
-      await saveAddress({ address: r.address, latitude, longitude, source: 'auto' });
-    })().catch(() => {});
+      // Keep the position even if the street name lookup failed: distances only need the coordinates.
+      await saveAddress({ address: r?.address || saved?.address || 'Your location', latitude, longitude, source: 'auto' });
+    })().catch(() => {
+      locatedThisLaunch = false;
+    });
   }, [enabled]);
 }

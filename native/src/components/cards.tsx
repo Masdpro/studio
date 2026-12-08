@@ -1,14 +1,16 @@
 import { NEAR_KM, formatDistance } from '@/lib/distance';
 import { router } from 'expo-router';
 import { BadgeCheck, CalendarCheck, Check, Clock, Images, MapPin, ShoppingCart, Store, ThumbsUp, UserRound, Zap } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useCart } from '@/lib/cart';
 import { duration } from '@/lib/format';
 import { Pressable, View, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useColors } from '@/lib/side';
 import { categoryLabel, initials } from '@/lib/service-categories';
 import { naira, radius } from '@/lib/theme';
 import type { Product, PublicProvider, PublicService, Vendor } from '@/lib/types';
+import { TourTarget } from './Spotlight';
 import { Img, Row, Txt } from './ui';
 
 export const priceOf = (p: Product) => (p.isAwoof && p.discountPrice ? p.discountPrice : p.price);
@@ -24,12 +26,20 @@ export function useGridWidth(cols = 2, pad = 20, gap = 12) {
 
 /** A dark fade at the bottom of a photo so white text on it stays readable (no gradient library needed). */
 export function PhotoShade({ height = 76 }: { height?: number }) {
-  const steps = Array.from({ length: 18 }, (_, i) => +(0.03 + (0.72 * i) / 17).toFixed(3));
+  // One smooth gradient (stacked bands left thin light lines between them on Android).
+  const id = useRef(`shade${Math.random().toString(36).slice(2)}`).current;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height }}>
-      {steps.map((o, i) => (
-        <View key={i} style={{ height: height / steps.length, backgroundColor: `rgba(0,0,0,${o})` }} />
-      ))}
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000" stopOpacity={0} />
+            <Stop offset="0.45" stopColor="#000" stopOpacity={0.35} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0.75} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
     </View>
   );
 }
@@ -62,7 +72,9 @@ export function useQuickAdd() {
  * A product in the grid, laid out like the website's: the photo with the shop and where it is on it
  * (and a Nearby tag when it's close), then the name, price and an Add to Cart button.
  */
-export function ProductCard({ p, vendor, width, km, onAdd, added }: { p: Product; vendor?: Vendor; width: number; km?: number; onAdd?: (p: Product) => void; added?: boolean }) {
+export function ProductCard({ p, vendor, width, km, onAdd, added, tour }: { p: Product; vendor?: Vendor; width: number; km?: number; onAdd?: (p: Product) => void; added?: boolean; tour?: boolean }) {
+  // The first card on Home is the one the app tour points at.
+  const mark = (id: string, node: ReactNode) => (tour ? <TourTarget id={id}>{node}</TourTarget> : node);
   const c = useColors('shop');
   const off = percentOff(p);
   const out = p.stock === 0;
@@ -76,7 +88,7 @@ export function ProductCard({ p, vendor, width, km, onAdd, added }: { p: Product
       onPress={open}
       style={({ pressed }) => ({ width, backgroundColor: c.card, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, overflow: 'hidden', opacity: pressed ? 0.88 : 1 })}
     >
-      <View>
+      {mark('product', <View>
         <Img uri={p.imageUrl} style={{ width, height: width * 0.92, opacity: out ? 0.55 : 1 }} radius={0} />
         <PhotoShade />
         {off ? (
@@ -103,14 +115,14 @@ export function ProductCard({ p, vendor, width, km, onAdd, added }: { p: Product
             ) : null}
           </View>
         ) : null}
-      </View>
+      </View>)}
       <View style={{ padding: 10, gap: 6 }}>
         <Txt size={13} weight="700" numberOfLines={1} side="shop">{p.name}</Txt>
         <Row gap={6}>
           <Txt size={15} weight="800" side="shop" color={c.primary}>{naira(priceOf(p))}</Txt>
           {off ? <Txt size={11} muted side="shop" style={{ textDecorationLine: 'line-through' }}>{naira(p.price)}</Txt> : null}
         </Row>
-        {onAdd ? (
+        {onAdd ? mark('add-to-cart', 
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={out ? 'Sold out' : choose ? `Choose options for ${p.name}` : `Add ${p.name} to cart`}
@@ -120,7 +132,7 @@ export function ProductCard({ p, vendor, width, km, onAdd, added }: { p: Product
           >
             {added ? <Check size={15} color={c.onAccent} /> : <ShoppingCart size={15} color={c.onAccent} />}
             <Txt size={13} weight="700" color={c.onAccent} numberOfLines={1}>{out ? 'Sold out' : added ? 'Added' : choose ? 'Choose options' : 'Add to Cart'}</Txt>
-          </Pressable>
+          </Pressable>,
         ) : null}
       </View>
     </Pressable>
