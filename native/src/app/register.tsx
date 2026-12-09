@@ -1,5 +1,5 @@
 import { ShopPinField, type Pin } from '@/components/ShopPinField';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Captcha } from '@/components/Captcha';
@@ -40,7 +40,9 @@ const KINDS: { id: Kind; label: string; blurb: string }[] = [
 export default function Register() {
   const { signIn, user } = useSession();
   const { c } = useSide();
-  const [kind, setKind] = useState<Kind>('customer');
+  // ?kind=vendor (or delivery_agent, provider) opens the form for that kind of sign-up, from the account menu.
+  const { kind: asked } = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<Kind>(asked === 'vendor' || asked === 'delivery_agent' || asked === 'provider' ? asked : 'customer');
   const [f, setF] = useState<Record<string, string>>({ city: 'Lagos', country: 'Nigeria' });
   const set = (k: string) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const [captcha, setCaptcha] = useState<string | null>(null);

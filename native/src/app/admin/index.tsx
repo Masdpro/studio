@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { BadgeCheck, CalendarCheck, ChevronRight, ExternalLink, Landmark, Receipt, Users } from 'lucide-react-native';
+import { BadgeCheck, CalendarCheck, ChevronRight, ExternalLink, Headset, Landmark, Receipt, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Stat } from '@/components/Stat';
 import { Card, Chip, ErrorNote, ListItem, Loading, Row, Screen, Txt } from '@/components/ui';
@@ -16,6 +16,7 @@ export default function AdminHome() {
   const [days, setDays] = useState(30);
   const q = useGet<Dash>(['admin-dash', days], `/api/admin/analytics?days=${days}`);
   const payouts = useGet<{ withdrawals: { status: string }[] }>(['admin-payouts'], '/api/admin/payouts');
+  const support = useGet<{ unread: number }>(['admin-support'], '/api/admin/support', { refetchInterval: 30000 });
   const waitingPayouts = payouts.data?.withdrawals.filter((w) => w.status === 'awaiting_approval' || w.status === 'awaiting_otp').length ?? 0;
   const d = q.data;
   const change = (k: string) => {
@@ -41,6 +42,7 @@ export default function AdminHome() {
         </Row>
       ) : null}
       <Card side="shop" style={{ marginTop: 16 }}>
+        <ListItem icon={icon(Headset)} title="Support inbox" detail={support.data?.unread ? `${support.data.unread} waiting for a reply` : 'Customers who asked for a person'} onPress={() => router.push('/admin/support')} right={chev} />
         <ListItem icon={icon(BadgeCheck)} title="Verifications" detail={d ? `${d.totals.pendingApprovals} waiting` : undefined} onPress={() => router.push('/admin/verifications')} right={chev} />
         <ListItem icon={icon(Landmark)} title="Payouts" detail={waitingPayouts ? `${waitingPayouts} need you` : 'Withdrawals to banks'} onPress={() => router.push('/admin/payouts')} right={chev} />
         <ListItem icon={icon(Receipt)} title="Orders" onPress={() => router.push('/admin/orders')} right={chev} />

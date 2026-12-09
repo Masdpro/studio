@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { SignInPrompt } from '@/components/SignInPrompt';
-import { Button, Card, Chip, ErrorNote, Field, H1, Loading, Row, Screen, Sheet, Txt } from '@/components/ui';
+import { Button, Card, Chip, ErrorNote, Field, Loading, Row, Screen, Sheet, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/format';
 import { useGet } from '@/lib/query';
@@ -76,9 +76,8 @@ export default function WalletTab() {
   };
 
   return (
-    <Screen tabs refreshing={wallet.isRefetching} onRefresh={refresh}>
+    <Screen edges={[]} refreshing={wallet.isRefetching} onRefresh={refresh}>
       <PaystackSheet url={payUrl} onClose={onPaid} />
-      <H1>Wallet</H1>
       <View style={{ backgroundColor: c.primary, borderRadius: radius.lg, padding: 20, marginTop: 14 }}>
         <Txt color={c.onPrimary} size={14} weight="600">Balance</Txt>
         <Txt color={c.onPrimary} size={34} weight="800">{wallet.data ? naira(wallet.data.wallet.balance) : '…'}</Txt>

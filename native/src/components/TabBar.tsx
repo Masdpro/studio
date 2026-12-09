@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { router } from 'expo-router';
-import { House, Receipt, ShoppingCart, User, Wallet } from 'lucide-react-native';
+import { House, Receipt, ShoppingCart, User } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,7 +86,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
  * The same tab bar on screens outside the main tabs (like a business dashboard), so the app looks the
  * same everywhere. `current` is the tab to show as selected.
  */
-export function AppTabBar({ current = 'account' }: { current?: 'index' | 'activity' | 'cart' | 'wallet' | 'account' }) {
+export function AppTabBar({ current = 'account' }: { current?: 'index' | 'activity' | 'cart' | 'account' }) {
   const insets = useSafeAreaInsets();
   const { side } = useSide();
   const { count } = useCart();
@@ -99,7 +99,6 @@ export function AppTabBar({ current = 'account' }: { current?: 'index' | 'activi
     { key: 'index', label: 'Home', icon: (c) => <House color={c} size={22} />, focused: current === 'index', onPress: to('/') },
     { key: 'activity', label: shop ? 'Orders' : 'Bookings', icon: (c) => <Receipt color={c} size={22} />, focused: current === 'activity', onPress: to('/activity') },
     ...(shop ? [{ key: 'cart', label: 'Cart', icon: (c: string) => <ShoppingCart color={c} size={22} />, badge: count || undefined, focused: current === 'cart', onPress: to('/cart') }] : []),
-    { key: 'wallet', label: 'Wallet', icon: (c) => <Wallet color={c} size={22} />, focused: current === 'wallet', onPress: to('/wallet') },
     { key: 'account', label: 'Account', icon: (c) => <User color={c} size={22} />, focused: current === 'account', onPress: to('/account') },
   ];
   return <TabBarView items={items} bottom={insets.bottom} />;

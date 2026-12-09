@@ -340,7 +340,7 @@ const HOME_TOUR: TourStep[] = [
   { target: 'add-to-cart', title: 'Add to Cart', body: 'Puts the item straight in your cart. If it comes in colours or sizes, we open it first so you can choose.' },
   { target: 'tab-cart', title: 'Cart and checkout', body: 'Check out here. Choose delivery (priced by distance, from ₦1,000) or pick it up yourself, then pay online or from your wallet.' },
   { target: 'tab-activity', title: 'Orders', body: 'Follow your order and your rider live, find your pickup code, or send a rider on an errand to buy something for you.' },
-  { target: 'tab-wallet', title: 'Wallet', body: 'Top up to pay faster at checkout. Refunds come back here, and you can withdraw to your bank.' },
+  { target: 'tab-account', title: 'Account and wallet', body: 'Your profile and your wallet live here. Top up to pay faster at checkout; refunds come back to your wallet.' },
   { target: 'bell', title: 'Notifications', body: 'Order updates, booking reminders and messages from shops show up here.' },
   { title: 'You’re all set', body: 'You can replay this tour any time from Account → App tour.' },
 ];

@@ -1,23 +1,25 @@
 import { router } from 'expo-router';
 import { Bike, ChevronRight, PackageCheck, ShoppingBag, Store, Truck } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { ErrandRequestSheet } from '@/components/ErrandRequest';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { Card, Empty, ErrorNote, H1, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
-import { BOOKING_STATUS, orderStatus, when } from '@/lib/format';
+import { BOOKING_STATUS, ERRAND_STATUS, orderStatus, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
 import { useSession } from '@/lib/session';
 import { useSide } from '@/lib/side';
 import { naira, radius } from '@/lib/theme';
-import type { Order } from '@/lib/types';
+import type { Errand, Order } from '@/lib/types';
 
 /** The errands shortcut: a rider buys and brings anything, from any shop or market. */
-function ErrandsBanner() {
+function ErrandsBanner({ onPress }: { onPress: () => void }) {
   const { c } = useSide();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Errands: ask a rider to buy for you"
-      onPress={() => router.push('/errands')}
+      onPress={onPress}
       style={({ pressed }) => ({ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, backgroundColor: c.primarySoft, borderWidth: 1, borderColor: 'rgba(255,143,102,0.35)', opacity: pressed ? 0.85 : 1 })}
     >
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
@@ -80,22 +82,83 @@ function OrderRow({ o, shop }: { o: Order; shop?: string }) {
   );
 }
 
-function Orders() {
-  const q = useGet<{ orders: Order[] }>(['orders'], '/api/orders');
-  const { data: catalog } = useCatalog();
-  const shopName = new Map((catalog?.vendors ?? []).map((v) => [v.id, v.businessName]));
-  const orders = [...(q.data?.orders ?? [])].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+function ErrandRow({ e }: { e: Errand }) {
+  const { c } = useSide();
+  const s = ERRAND_STATUS[e.status] ?? { label: e.status, tone: 'neutral' as const };
+  const total = e.finalTotalCost ?? (e.estimatedTotalItemCost != null ? e.estimatedTotalItemCost + (e.deliveryFee ?? 0) : null);
   return (
-    <Screen tabs refreshing={q.isRefetching} onRefresh={q.refetch}>
-      <H1>Your orders</H1>
-      <ErrandsBanner />
-      <ErrorNote error={q.error} onRetry={q.refetch} />
-      {q.isLoading ? <Loading /> : null}
-      {!q.isLoading && !orders.length ? <Empty title="No orders yet" body="Your orders show here once you check out." /> : null}
-      {orders.length ? <Txt weight="700" muted size={13} style={{ marginTop: 22, marginBottom: 10, letterSpacing: 0.4 }}>RECENT ORDERS</Txt> : null}
-      <View style={{ gap: 10 }}>
-        {orders.map((o) => <OrderRow key={o.id} o={o} shop={shopName.get(o.vendorId)} />)}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Errand: ${e.itemsDescription}, ${s.label}`}
+      onPress={() => router.push(`/errands/${e.id}`)}
+      style={({ pressed }) => ({ flexDirection: 'row', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: c.dark ? c.card : '#ffffff', borderWidth: 1, borderColor: c.border, opacity: pressed ? 0.88 : 1 })}
+    >
+      <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Bike size={26} color={c.primary} />
       </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          {/* The Errand tag tells it apart from shop orders. */}
+          <View style={{ backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Txt size={11} weight="800" color={c.onPrimary}>ERRAND</Txt>
+          </View>
+          <Pill label={s.label} tone={s.tone} />
+        </Row>
+        <Txt weight="700" numberOfLines={1}>{e.itemsDescription}</Txt>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={4} style={{ flex: 1 }}>
+            <Store size={13} color={c.muted} />
+            <Txt size={12} muted numberOfLines={1} style={{ flex: 1 }}>{e.preferredStore || 'Any shop'} · {when(e.createdAt)}</Txt>
+          </Row>
+          {total != null ? <Txt size={15} weight="800">{naira(total)}</Txt> : <Txt size={12} muted>Awaiting quotes</Txt>}
+        </Row>
+      </View>
+    </Pressable>
+  );
+}
+
+type Show = 'all' | 'orders' | 'errands';
+
+function Orders() {
+  const { c } = useSide();
+  const q = useGet<{ orders: Order[] }>(['orders'], '/api/orders');
+  const er = useGet<{ errands: Errand[] }>(['errands'], '/api/errands');
+  const { data: catalog } = useCatalog();
+  const [asking, setAsking] = useState(false);
+  const [show, setShow] = useState<Show>('all');
+  const shopName = new Map((catalog?.vendors ?? []).map((v) => [v.id, v.businessName]));
+  // Shop orders and errands in one list, newest first; errands carry an Errand tag.
+  const rows = [
+    ...(show !== 'errands' ? (q.data?.orders ?? []).map((o) => ({ kind: 'order' as const, at: +new Date(o.createdAt), o })) : []),
+    ...(show !== 'orders' ? (er.data?.errands ?? []).map((e) => ({ kind: 'errand' as const, at: +new Date(e.createdAt), e })) : []),
+  ].sort((a, b) => b.at - a.at);
+  const loading = q.isLoading || er.isLoading;
+  const chip = (v: Show, label: string) => (
+    <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: show === v }} onPress={() => setShow(v)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: show === v ? c.primary : c.border, backgroundColor: show === v ? c.primary : 'transparent' }}>
+      <Txt size={13} weight="700" color={show === v ? c.onPrimary : c.text}>{label}</Txt>
+    </Pressable>
+  );
+  return (
+    <Screen tabs refreshing={q.isRefetching || er.isRefetching} onRefresh={() => { q.refetch(); er.refetch(); }}>
+      <H1>Your orders</H1>
+      <ErrandsBanner onPress={() => setAsking(true)} />
+      <ErrorNote error={q.error ?? er.error} onRetry={() => { q.refetch(); er.refetch(); }} />
+      <Row gap={8} style={{ marginTop: 20, marginBottom: 12 }}>
+        {chip('all', 'All')}
+        {chip('orders', 'Shop orders')}
+        {chip('errands', 'Errands')}
+      </Row>
+      {loading ? <Loading /> : null}
+      {!loading && !rows.length ? (
+        <Empty
+          title={show === 'errands' ? 'No errands yet' : 'No orders yet'}
+          body={show === 'errands' ? 'Ask a rider to buy something for you, and it shows here.' : 'Your orders and errands show here once you place them.'}
+        />
+      ) : null}
+      <View style={{ gap: 10 }}>
+        {rows.map((r) => (r.kind === 'order' ? <OrderRow key={r.o.id} o={r.o} shop={shopName.get(r.o.vendorId)} /> : <ErrandRow key={r.e.id} e={r.e} />))}
+      </View>
+      <ErrandRequestSheet visible={asking} onClose={() => setAsking(false)} />
     </Screen>
   );
 }

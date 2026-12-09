@@ -165,7 +165,7 @@ export default function Checkout() {
             <Txt side="shop" size={17} weight="800">{naira(total)}</Txt>
           </Row>
           {short ? (
-            <Button side="shop" kind="primary" title={`Top up ${naira(total - (balance ?? 0))} to pay`} onPress={() => router.navigate('/wallet')} />
+            <Button side="shop" kind="primary" title={`Top up ${naira(total - (balance ?? 0))} to pay`} onPress={() => router.push('/wallet')} />
           ) : (
             <Button
               side="shop"

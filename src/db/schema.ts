@@ -519,6 +519,34 @@ export const messages = sqliteTable(
   (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)],
 );
 
+/** Help & support: a customer asks for a person; Closebuy's team answers from the admin support inbox. */
+export const supportTickets = sqliteTable(
+  'support_tickets',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
+    lastMessageAt: integer('last_message_at', { mode: 'timestamp_ms' }).notNull(),
+    userReadAt: integer('user_read_at', { mode: 'timestamp_ms' }),
+    adminReadAt: integer('admin_read_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('support_tickets_user_idx').on(t.userId, t.lastMessageAt), index('support_tickets_status_idx').on(t.status, t.lastMessageAt)],
+);
+
+export const supportMessages = sqliteTable(
+  'support_messages',
+  {
+    id: text('id').primaryKey(),
+    ticketId: text('ticket_id').notNull(),
+    sender: text('sender', { enum: ['user', 'admin', 'ai'] }).notNull(),
+    senderId: text('sender_id'), // the admin who answered (null for the customer's own and the assistant's lines)
+    body: text('body').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('support_messages_ticket_idx').on(t.ticketId, t.createdAt)],
+);
+
 /** Each signed-in customer's cart, so it is the same on the website and the phone app. */
 export const carts = sqliteTable('carts', {
   userId: text('user_id').primaryKey(),

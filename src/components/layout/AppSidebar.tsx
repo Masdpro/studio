@@ -8,7 +8,7 @@ import { sideForPath, type Side } from '@/lib/side';
 import { useAuth } from '@/context/AuthContext';
 import Image from 'next/image';
 import { SideToggle } from '@/components/services-ui/ServicesChrome';
-import { Activity, Home, ListChecks, UserPlus, Truck, Settings, Store, Bike, SearchCheck, ShoppingBasket, ClipboardList, ShieldCheck, MapPin, ShoppingBag, Receipt, Users, Banknote, CalendarCheck, CalendarCog, MessageSquare } from 'lucide-react';
+import { Activity, Home, ListChecks, UserPlus, Truck, Settings, Store, Bike, SearchCheck, ShoppingBasket, ClipboardList, ShieldCheck, MapPin, ShoppingBag, Receipt, Users, Banknote, CalendarCheck, CalendarCog, MessageSquare, Headset } from 'lucide-react';
 import {
   Sidebar,
   SidebarHeader,
@@ -78,6 +78,7 @@ const adminItems = [
   { href: '/admin/products', label: 'Products', icon: ShoppingBag, tooltip: "Manage Products" },
   { href: '/admin/agents', label: 'Agents', icon: Bike, tooltip: "Manage Delivery Agents" },
   { href: '/admin/verifications', label: 'Verifications', icon: ShieldCheck, tooltip: "Review vendor and agent verifications" },
+  { href: '/admin/support', label: 'Support inbox', icon: Headset, tooltip: "Customers who asked for a person in Help & support" },
   { href: '/admin/orders', label: 'Orders', icon: Receipt, tooltip: "All orders and refunds" },
   { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck, tooltip: "Service bookings to settle" },
   { href: '/admin/users', label: 'Users', icon: Users, tooltip: "Look up and suspend accounts" },

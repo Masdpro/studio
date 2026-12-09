@@ -1,22 +1,35 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { BarChart3, Bell, Bike, MessageSquare, Briefcase, ChevronRight, Compass, FileText, LogOut, Package, PlusCircle, Shield, ShieldCheck, Store, Trash2, UserCog } from 'lucide-react-native';
-import { Alert, Platform, View } from 'react-native';
+import {
+  Banknote, BarChart3, Bike, CalendarCheck, CalendarCog, ChevronRight, Compass, FileText, Info, ListChecks, LogOut, Package,
+  Receipt, SearchCheck, Settings, ShieldCheck, Store, Trash2, Truck, UserPlus, Users, UserRound, Wallet, type LucideIcon,
+} from 'lucide-react-native';
+import { Fragment, type ReactNode } from 'react';
+import { Alert, Platform, Pressable, View } from 'react-native';
 import { replayTour } from '@/components/QuickTour';
 import { SignInPrompt } from '@/components/SignInPrompt';
-import { Card, Divider, H1, ListItem, Screen, Txt } from '@/components/ui';
+import { Card, Screen, Txt } from '@/components/ui';
 import { API_URL } from '@/lib/api';
+import { useGet } from '@/lib/query';
 import { useSession } from '@/lib/session';
 import { useSide } from '@/lib/side';
+import { naira } from '@/lib/theme';
 
+type Item = { icon: LucideIcon; label: string; onPress: () => void; right?: ReactNode; danger?: boolean };
+type Group = { label?: string; items: Item[] };
+
+/**
+ * The account menu, laid out like the website's: who you are, Profile and Wallet, then a section for each
+ * kind of work you do (Vendor, Service business, Delivery, Branch, Admin), Sign out, and the legal pages.
+ */
 export default function Account() {
   const { user, has, signOut } = useSession();
-  const { c } = useSide();
+  const { c, side } = useSide();
+  const approval = useGet<{ state: { tradingRoles: { role: string; mayTrade: boolean }[] } }>(['verification'], user && !has('admin') ? '/api/account/verification' : null);
+  const wallet = useGet<{ wallet: { balance: number } }>(['wallet'], user && !has('admin') ? '/api/wallet' : null);
   if (!user) return <SignInPrompt title="Your account" body="Sign in to shop, book and run your business on Closebuy." />;
-  const chev = <ChevronRight color={c.muted} size={18} />;
-  const icon = (I: typeof Bell) => <I color={c.text} size={20} />;
-  const business = has('vendor') || has('provider') || has('delivery_agent');
 
+  const go = (path: string) => () => router.push(path as never);
   const confirmSignOut = () => {
     if (Platform.OS === 'web') return void signOut();
     Alert.alert('Sign out?', undefined, [
@@ -24,48 +37,134 @@ export default function Account() {
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ]);
   };
+  const open = (path: string) => () => WebBrowser.openBrowserAsync(`${API_URL}${path}`);
+
+  const groups: Group[] = [
+    {
+      items: [
+        { icon: UserRound, label: 'Profile', onPress: go('/profile') },
+        ...(!has('admin') ? [{ icon: Wallet, label: 'Wallet', onPress: () => router.push('/wallet'), right: <Txt weight="800">{wallet.data ? naira(wallet.data.wallet.balance) : '…'}</Txt> }] : []),
+      ],
+    },
+  ];
+  // The same sections as the website's menu (useNavGroups in AppSidebar): admins get Admin only; otherwise each
+  // business role you have gets its section (just its dashboard until that role is approved), and the ones you
+  // don't have are offered under "Grow with Closebuy".
+  const mayTrade = (role: string) => !!approval.data?.state.tradingRoles.find((r) => r.role === role)?.mayTrade;
+  const branch = has('branch');
+  if (has('admin')) {
+    groups.push({
+      label: 'Admin',
+      items: [
+        { icon: ShieldCheck, label: 'Admin Dashboard', onPress: go('/admin') },
+        { icon: ShieldCheck, label: 'Verifications', onPress: go('/admin/verifications') },
+        { icon: Receipt, label: 'Orders', onPress: go('/admin/orders') },
+        { icon: CalendarCheck, label: 'Bookings', onPress: go('/admin/bookings') },
+        { icon: Users, label: 'Users', onPress: go('/admin/users') },
+        { icon: Banknote, label: 'Payouts', onPress: go('/admin/payouts') },
+      ],
+    });
+  } else if (side === 'book') {
+    if (has('provider')) {
+      const items: Item[] = [
+        { icon: Store, label: 'Business Dashboard', onPress: go('/pro') },
+        { icon: CalendarCheck, label: 'Bookings', onPress: go('/pro/bookings') },
+        { icon: Banknote, label: 'Earnings', onPress: go('/pro/earnings') },
+        { icon: CalendarCog, label: 'Services & Portfolio', onPress: go('/pro/services') },
+      ];
+      groups.push({ label: 'Service business', items: mayTrade('provider') ? items : items.slice(0, 1) });
+    } else if (!branch) {
+      groups.push({ label: 'Grow with Closebuy', items: [{ icon: UserPlus, label: 'Offer your services', onPress: go('/register?kind=provider') }] });
+    }
+  } else {
+    const isVendor = has('vendor');
+    const isAgent = has('delivery_agent');
+    if (isVendor) {
+      const items: Item[] = [
+        { icon: Store, label: 'Vendor Dashboard', onPress: go('/vendor') },
+        { icon: ListChecks, label: 'Orders', onPress: go('/vendor/orders') },
+        { icon: Settings, label: 'Manage Products', onPress: go('/vendor/products') },
+      ];
+      groups.push({ label: 'Vendor', items: mayTrade('vendor') ? items : items.slice(0, 1) });
+    }
+    if (isAgent) {
+      const items: Item[] = [
+        { icon: Truck, label: 'Agent Dashboard', onPress: go('/agent') },
+        { icon: SearchCheck, label: 'Browse Errands', onPress: go('/agent/errands') },
+      ];
+      groups.push({ label: 'Delivery', items: mayTrade('delivery_agent') ? items : items.slice(0, 1) });
+    }
+    if (branch) {
+      groups.push({
+        label: 'Branch',
+        items: [
+          { icon: ListChecks, label: 'Orders', onPress: go('/vendor/orders?as=branch') },
+          ...(!isVendor ? [{ icon: Package, label: 'Products', onPress: go('/vendor/products') }] : []),
+          { icon: BarChart3, label: 'Sales', onPress: go('/vendor/sales?as=branch') },
+        ],
+      });
+    }
+    const grow: Item[] = [
+      ...(!isVendor ? [{ icon: UserPlus, label: 'Become a Vendor', onPress: go('/register?kind=vendor') }] : []),
+      ...(!isAgent ? [{ icon: Bike, label: 'Become an Agent', onPress: go('/register?kind=delivery_agent') }] : []),
+    ];
+    if (grow.length && !branch) groups.push({ label: 'Grow with Closebuy', items: grow });
+  }
+  if (!has('admin')) groups.push({ items: [{ icon: Compass, label: 'App tour', onPress: () => { router.navigate('/'); replayTour(); } }] });
+  groups.push({ items: [{ icon: LogOut, label: 'Sign Out', onPress: confirmSignOut }] });
+
+  const roleLabel = has('admin') ? 'Admin' : 'Customer';
 
   return (
     <Screen tabs>
-      <H1>{user.name || 'Account'}</H1>
-      <Txt muted>{user.email}</Txt>
-
-      {business || has('admin') || has('branch') ? (
-        <Card style={{ marginTop: 18 }}>
-          <Txt weight="700" muted size={12} style={{ marginBottom: 2 }}>YOUR WORK</Txt>
-          {has('vendor') ? <ListItem icon={icon(Store)} title="My store" detail="Orders, products and stock" onPress={() => router.push('/vendor')} right={chev} /> : null}
-          {has('branch') ? (
-            <>
-              <ListItem icon={icon(Store)} title="Branch orders" detail="Orders for your branch" onPress={() => router.push('/vendor/orders?as=branch')} right={chev} />
-              {!has('vendor') ? <ListItem icon={icon(Package)} title="Branch products" detail="Products, stock and prices" onPress={() => router.push('/vendor/products')} right={chev} /> : null}
-              <ListItem icon={icon(BarChart3)} title="Branch sales" detail="Orders and revenue, last 30 days" onPress={() => router.push('/vendor/sales?as=branch')} right={chev} />
-            </>
-          ) : null}
-          {has('provider') ? <ListItem icon={icon(Briefcase)} title="My service business" detail="Bookings, services and hours" onPress={() => router.push('/pro')} right={chev} /> : null}
-          {has('delivery_agent') ? <ListItem icon={icon(Bike)} title="Deliveries" detail="Jobs near you and errands" onPress={() => router.push('/agent')} right={chev} /> : null}
-          {has('admin') ? <ListItem icon={icon(Shield)} title="Admin" detail="Run Closebuy" onPress={() => router.push('/admin')} right={chev} /> : null}
-          {business ? <ListItem icon={icon(ShieldCheck)} title="Verification" detail="ID documents and selfie" onPress={() => router.push('/verification')} right={chev} /> : null}
-        </Card>
-      ) : null}
-
-      <Card style={{ marginTop: 14 }}>
-        <ListItem icon={icon(MessageSquare)} title="Messages" detail="Talk to professionals and customers" onPress={() => router.push('/messages')} right={chev} />
-        <ListItem icon={icon(Bell)} title="Notifications" onPress={() => router.push('/notifications')} right={chev} />
-        <ListItem icon={icon(Package)} title="Errands" detail="Ask a rider to buy anything for you" onPress={() => router.push('/errands')} right={chev} />
-        <ListItem icon={icon(Compass)} title="App tour" detail="A quick look at how shopping and booking work" onPress={() => { router.navigate('/'); replayTour(); }} right={chev} />
-        <ListItem icon={icon(UserCog)} title="Profile and password" onPress={() => router.push('/profile')} right={chev} />
-        {!has('admin') ? <ListItem icon={icon(PlusCircle)} title="Add a business" detail="Sell, offer a service or deliver" onPress={() => router.push('/register')} right={chev} /> : null}
+      <Card style={{ paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' }}>
+        <View style={{ paddingHorizontal: 18, paddingVertical: 16 }}>
+          <Txt size={18} weight="800" numberOfLines={1}>{user.email || user.name}</Txt>
+          <Txt muted>{roleLabel}</Txt>
+        </View>
+        {groups.map((g, gi) => (
+          <Fragment key={gi}>
+            <View style={{ height: 1, backgroundColor: c.border }} />
+            <View style={{ paddingVertical: 6 }}>
+              {g.label ? <Txt size={13} weight="600" muted style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 2 }}>{g.label}</Txt> : null}
+              {g.items.map((it) => (
+                <Pressable
+                  key={it.label}
+                  accessibilityRole="button"
+                  onPress={it.onPress}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: pressed ? c.soft : 'transparent' })}
+                >
+                  <it.icon color={it.danger ? c.danger : c.text} size={21} />
+                  <Txt size={16} weight="500" color={it.danger ? c.danger : undefined} style={{ flex: 1 }}>{it.label}</Txt>
+                  {it.right ?? null}
+                </Pressable>
+              ))}
+            </View>
+          </Fragment>
+        ))}
       </Card>
 
-      <Card style={{ marginTop: 14 }}>
-        <ListItem icon={icon(FileText)} title="Terms" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/terms`)} right={chev} />
-        <ListItem icon={icon(FileText)} title="Privacy policy" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/privacy`)} right={chev} />
-        <Divider />
-        <ListItem icon={<LogOut color={c.text} size={20} />} title="Sign out" onPress={confirmSignOut} />
-        <ListItem icon={<Trash2 color={c.danger} size={20} />} title="Delete my account" danger onPress={() => router.push('/delete-account')} />
+      {/* The legal pages and account removal, below the menu. */}
+      <Card style={{ marginTop: 14, paddingVertical: 4 }}>
+        {[
+          { icon: FileText, label: 'Privacy notice', onPress: open('/privacy') },
+          { icon: FileText, label: 'Terms of use', onPress: open('/terms') },
+          { icon: Info, label: 'About Closebuy', onPress: open('/about') },
+        ].map((it) => (
+          <Pressable key={it.label} accessibilityRole="button" onPress={it.onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, opacity: pressed ? 0.6 : 1 })}>
+            <it.icon color={c.muted} size={19} />
+            <Txt style={{ flex: 1 }}>{it.label}</Txt>
+            <ChevronRight color={c.muted} size={18} />
+          </Pressable>
+        ))}
+        <Pressable accessibilityRole="button" onPress={go('/delete-account')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, opacity: pressed ? 0.6 : 1 })}>
+          <Trash2 color={c.danger} size={19} />
+          <Txt color={c.danger} style={{ flex: 1 }}>Delete my account</Txt>
+        </Pressable>
       </Card>
-      <View style={{ height: 20 }} />
-      <Txt center muted size={12}>Closebuy 1.0</Txt>
+      <View style={{ height: 16 }} />
+      <Txt center muted size={12}>Closebuy 1.0 · a product of Clearwright Technologies Limited</Txt>
     </Screen>
   );
 }
+

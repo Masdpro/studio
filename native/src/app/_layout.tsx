@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ChatButton } from '@/components/ChatButton';
 import { CartProvider } from '@/lib/cart';
 import { PushNotifications } from '@/lib/push';
 import { queryClient } from '@/lib/query';
@@ -41,8 +42,11 @@ const TITLES: Record<string, string> = {
   profile: 'Profile',
   'delete-account': 'Delete account',
   withdraw: 'Withdraw earnings',
+  wallet: 'Wallet',
   'messages/index': 'Messages',
   'messages/[id]': '',
+  'chat/index': 'Chat',
+  'chat/help': '',
 };
 
 export const unstable_settings = { anchor: '(tabs)' };
@@ -80,6 +84,7 @@ function Navigator() {
           <Stack.Screen key={name} name={name} options={{ headerShown: false }} />
         ))}
       </Stack>
+      <ChatButton />
     </>
   );
 }

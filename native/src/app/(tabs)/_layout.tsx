@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { CalendarCheck, House, Receipt, ShoppingCart, User, Wallet } from 'lucide-react-native';
+import { CalendarCheck, House, Receipt, ShoppingCart, User } from 'lucide-react-native';
 import { TabBar } from '@/components/TabBar';
 import { useCart } from '@/lib/cart';
 import { useSide } from '@/lib/side';
@@ -24,7 +24,6 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <ShoppingCart color={color} size={size} />,
         }}
       />
-      <Tabs.Screen name="wallet" options={{ title: 'Wallet', tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} /> }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
     </Tabs>
   );
