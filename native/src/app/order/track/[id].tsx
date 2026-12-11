@@ -4,6 +4,7 @@ import { ArrowLeft, Bike, Phone, Share2, ShoppingBag } from 'lucide-react-native
 import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MAP_ORIGIN } from '@/lib/map-origin';
 import { WebView } from 'react-native-webview';
 import { Row, Txt } from '@/components/ui';
 import { useGet } from '@/lib/query';
@@ -128,7 +129,7 @@ export default function TrackOrder() {
         {t ? (
           <WebView
             ref={web as never}
-            source={{ html: MAP_HTML }}
+            source={{ html: MAP_HTML, baseUrl: MAP_ORIGIN }}
             originWhitelist={['*']}
             javaScriptEnabled
             onLoadEnd={(): void => { if (payload) web.current?.injectJavaScript(`window.update && window.update(${payload}); true;`); }}

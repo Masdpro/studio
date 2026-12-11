@@ -132,41 +132,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: existing.id, email, role, addedToExisting: true, emailVerified: !!existing.emailVerifiedAt, devCode }, { status: 200 });
   }
 
+  // Everyone starts as a customer: a new email can only create a shopper account. A store, delivery
+  // profile or service business is added afterwards from the signed-in account (or, above, to an
+  // existing account by proving its password).
+  if (role !== 'customer') {
+    return NextResponse.json(
+      { error: `Create your Closebuy account first, then add your ${ROLE_WORD[role]} from your account.`, code: 'CUSTOMER_FIRST' },
+      { status: 400 },
+    );
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
   const id = randomUUID();
 
-  // The account and (for a service business) its profile are saved together, or not at all.
-  try {
-    db.transaction(() => {
-      db.insert(users)
-        .values({
-          id,
-          email,
-          passwordHash,
-          role,
-          displayName,
-          phone: normalizedPhone,
-          approvalStatus: role === 'customer' ? 'approved' : 'pending',
-          createdAt: new Date(),
-        })
-        .run();
-      if (role === 'provider') upsertProvider(id, pick(profile ?? {}, PROVIDER_FIELDS));
-    });
-  } catch (err) {
-    if (err instanceof BookingError) return NextResponse.json({ error: err.message }, { status: 400 });
-    throw err;
-  }
-
-  if (role === 'provider') await autoPinProvider(id);
-  if (role === 'vendor' && profile) {
-    const v = pick(profile, VENDOR_FIELDS) as Record<string, unknown>;
-    if (typeof v.imageUrl !== 'string' || !/^\/api\/uploads\/[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(v.imageUrl)) delete v.imageUrl;
-    const pin = parsePin(profile.latitude, profile.longitude);
-    if ('pin' in pin && pin.pin) Object.assign(v, pin.pin);
-    await upsertVendor(id, v as any);
-    await autoPinVendor(id);
-  }
-  if (role === 'delivery_agent' && profile) await upsertDeliveryAgent(id, pick(profile, AGENT_FIELDS) as any);
+  // A new account is always a customer (checked above); businesses are added to it later.
+  db.insert(users)
+    .values({ id, email, passwordHash, role: 'customer', displayName, phone: normalizedPhone, approvalStatus: 'approved', createdAt: new Date() })
+    .run();
 
   const sent = await sendEmailVerification(id);
   // In development the code is returned so it can be shown on screen (nothing is really emailed).

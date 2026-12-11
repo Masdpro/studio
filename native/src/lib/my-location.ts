@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import { Platform } from 'react-native';
 import { useEffect } from 'react';
 import { api } from './api';
 
@@ -41,6 +42,10 @@ let locatedThisLaunch = false;
  * Null when location is off or no fix is available.
  */
 export async function currentPosition(): Promise<{ latitude: number; longitude: number } | null> {
+  // Android: if the phone's Location is switched off, show the system "Turn on location" prompt first.
+  if (Platform.OS === 'android' && !(await Location.hasServicesEnabledAsync().catch(() => true))) {
+    await Location.enableNetworkProviderAsync().catch(() => {});
+  }
   const fresh = await Promise.race([
     Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
     new Promise<null>((r) => setTimeout(() => r(null), 12_000)),

@@ -31,6 +31,45 @@ export async function sendEmail(to: string, subject: string, content: string | E
   }
 }
 
+/**
+ * How phone codes are delivered: 'whatsapp' (Termii's WhatsApp code route, which must be switched on for
+ * the account by Termii's support, and doesn't need an approved SMS sender name) or 'sms' (the default).
+ */
+export const otpChannel = (): 'whatsapp' | 'sms' => (process.env.TERMII_OTP_CHANNEL?.trim().toLowerCase() === 'whatsapp' ? 'whatsapp' : 'sms');
+
+/** True when phone codes can actually be sent: a Termii key, plus a sender name for SMS (WhatsApp needs none). */
+export const phoneCodesConfigured = () =>
+  !!process.env.TERMII_API_KEY && (otpChannel() === 'whatsapp' || !!process.env.TERMII_SENDER_ID);
+
+/** Sends a one-time code to a phone: by WhatsApp when TERMII_OTP_CHANNEL=whatsapp, otherwise by SMS. */
+export async function deliverPhoneCode(to: string, code: string): Promise<void> {
+  if (otpChannel() !== 'whatsapp') return sendSms(to, `Your Closebuy verification code is ${code}. It expires in 10 minutes.`);
+  const key = process.env.TERMII_API_KEY;
+  if (!key) {
+    console.log(`\n[whatsapp → ${to}] code ${code}\n`); // development only: no Termii key
+    return;
+  }
+  const base = (process.env.TERMII_BASE_URL ?? 'https://api.ng.termii.com').replace(/\/$/, '');
+  try {
+    const res = await fetch(`${base}/api/sms/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        api_key: key,
+        to: to.replace(/^\+/, ''),
+        // For WhatsApp, "from" is the WhatsApp device name Termii gives the account (falls back to the SMS sender name).
+        from: process.env.TERMII_WHATSAPP_FROM || process.env.TERMII_SENDER_ID || 'Closebuy',
+        sms: code, // the code only: Termii wraps it in its approved WhatsApp code message
+        type: 'plain',
+        channel: 'whatsapp_otp',
+      }),
+    });
+    if (!res.ok) log.error('Termii refused a WhatsApp code', { area: 'sms', to: maskPhone(to), status: res.status, response: (await res.text()).slice(0, 300) });
+  } catch (err) {
+    log.error('Could not reach Termii', { area: 'sms', to: maskPhone(to), err });
+  }
+}
+
 export async function sendSms(to: string, body: string): Promise<void> {
   const key = process.env.TERMII_API_KEY;
   const sender = process.env.TERMII_SENDER_ID; // approved sender ID, 3–11 characters

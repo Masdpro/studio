@@ -11,6 +11,8 @@ primary_region = "lhr"
   PORT = "3000"
   DATABASE_URL = "/data/closebuy.db"
   UPLOAD_DIR = "/data/uploads"
+  # "Continue with Google": the public Web client ID (Google Cloud project closebuy-517414, cbuyapp@gmail.com).
+  GOOGLE_CLIENT_ID = "526591310435-qnor7llv2npa2a1a4f8h5nkjvpvq10a1.apps.googleusercontent.com"
 
 [http_service]
   internal_port = 3000

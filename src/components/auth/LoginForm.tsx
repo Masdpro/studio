@@ -25,6 +25,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { LogIn, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { postLoginDestination } from '@/lib/post-login';
+import { SocialButtons } from '@/components/auth/SocialButtons';
 
 const loginSchema = z.object({
   email: zRule(rules.email),
@@ -125,6 +126,16 @@ export function LoginForm() {
             </AlertDescription>
           </Alert>
         )}
+        <div className="mb-4">
+          <SocialButtons
+            onDone={async () => {
+              const callbackUrl = searchParams.get('callbackUrl');
+              const isSafeCallback = callbackUrl && callbackUrl.startsWith('/') && !callbackUrl.startsWith('//');
+              router.push(isSafeCallback ? callbackUrl : await postLoginDestination());
+              router.refresh();
+            }}
+          />
+        </div>
         <Form {...form}>
           <form method="post" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField

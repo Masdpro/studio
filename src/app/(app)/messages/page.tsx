@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Loader2, MessageSquare, Send } from 'lucide-react';
+import { ArrowLeft, Headset, Loader2, MessageSquare, Plus, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 type Summary = { id: string; as: 'customer' | 'provider'; withName: string; withImage: string | null; providerSlug: string | null; last: { body: string; mine: boolean; at: string } | null; unread: boolean };
+type Case = { id: string; number: string; status: 'open' | 'closed'; lastAt: string; last: { body: string; mine: boolean } | null; unread: number };
 type Msg = { id: string; mine: boolean; body: string; bookingId: string | null; createdAt: string };
 
 const time = (iso: string) => {
@@ -41,9 +42,12 @@ function Messages() {
   const startProvider = params.get('provider');
   const startBooking = params.get('booking');
 
+  // Support chats sit in the same list, by latest activity; they open on the support page.
+  const [cases, setCases] = useState<Case[]>([]);
   const load = useCallback(async () => {
-    const r = await fetch('/api/messages', { cache: 'no-store' });
+    const [r, s] = await Promise.all([fetch('/api/messages', { cache: 'no-store' }), fetch('/api/support/ticket?list=1', { cache: 'no-store' }).catch(() => null)]);
     setList(r.ok ? (await r.json()).conversations : []);
+    if (s?.ok) setCases((await s.json()).cases ?? []);
   }, []);
   useEffect(() => { if (user) load(); }, [user, load]);
 
@@ -64,15 +68,40 @@ function Messages() {
   if (!list) return <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
 
   const threadOpen = !!open || !!fresh;
+  const openCase = cases.find((c) => c.status === 'open');
+  const items = [
+    ...cases.map((c) => ({ kind: 'support' as const, at: c.lastAt, c })),
+    ...list.map((m) => ({ kind: 'message' as const, at: m.last?.at ?? '1970-01-01', m })),
+  ].sort((a, b) => +new Date(b.at) - +new Date(a.at));
   return (
     <div className="container mx-auto max-w-5xl py-2">
-      <h1 className={cn('mb-4 flex items-center gap-2 text-2xl font-bold', threadOpen && 'hidden md:flex')}><MessageSquare className="h-6 w-6 text-primary" />Messages</h1>
+      <h1 className={cn('mb-4 flex items-center gap-2 text-2xl font-bold', threadOpen && 'hidden md:flex')}><MessageSquare className="h-6 w-6 text-primary" />Chats</h1>
       <div className="grid gap-4 md:grid-cols-[320px_1fr]">
         <div className={cn('space-y-2', threadOpen && 'hidden md:block')}>
-          {list.length === 0 && (
-            <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No messages yet. Ask a professional a question from their page, or message them about a booking.</CardContent></Card>
+          <Link href={openCase ? `/support?t=${openCase.id}` : '/support'} className="flex w-full items-center gap-3 rounded-xl border bg-primary/10 p-3 hover:bg-primary/15">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">{openCase ? <Headset className="h-5 w-5" /> : <Plus className="h-5 w-5" />}</span>
+            <span className="min-w-0">
+              <span className="block font-semibold">{openCase ? 'Continue your support chat' : 'Chat with Closebuy support'}</span>
+              <span className="block truncate text-sm text-muted-foreground">{openCase ? `Case ${openCase.number} is open` : 'Orders, payments, delivery or your account'}</span>
+            </span>
+          </Link>
+          {items.length === 0 && (
+            <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No chats yet. Ask a professional a question from their page, or message them about a booking.</CardContent></Card>
           )}
-          {list.map((c) => (
+          {items.map((it) => it.kind === 'support' ? (
+            <Link key={`s${it.c.id}`} href={`/support?t=${it.c.id}`} className="flex w-full items-start gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
+              <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', it.c.status === 'open' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}><Headset className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className={cn('truncate', it.c.unread ? 'font-bold' : 'font-medium')}>Closebuy support <span className="text-xs font-normal text-muted-foreground">{it.c.number}</span></span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{time(it.c.lastAt)}</span>
+                </span>
+                <span className={cn('block truncate text-sm', it.c.unread ? 'text-foreground' : 'text-muted-foreground')}>{it.c.last ? `${it.c.last.mine ? 'You: ' : ''}${it.c.last.body}` : ''}</span>
+                <span className={cn('text-[11px] uppercase tracking-wider', it.c.status === 'open' ? 'text-primary' : 'text-muted-foreground')}>{it.c.status === 'open' ? 'Open' : 'Closed'}</span>
+              </span>
+              {it.c.unread ? <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-label="Unread" /> : null}
+            </Link>
+          ) : ((c) => (
             <button
               key={c.id}
               type="button"
@@ -90,7 +119,7 @@ function Messages() {
               </span>
               {c.unread && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
             </button>
-          ))}
+          ))(it.m))}
         </div>
         <div className={cn(!threadOpen && 'hidden md:block')}>
           {open ? (

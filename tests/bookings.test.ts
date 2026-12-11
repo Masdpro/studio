@@ -259,7 +259,8 @@ describe('API', () => {
     expect((await bookApi(jsonRequest('POST', { serviceId: svc.id }))).status).toBe(401);
     const c = customer();
     signInAs(c);
-    const slot = availableSlots(svc.id, lagosDate(Date.now() + 2 * 86400_000))[0] ?? availableSlots(svc.id, lagosDate(Date.now() + 3 * 86400_000))[0];
+    // The first open day from two days out (weekends may be closed).
+    const slot = [2, 3, 4, 5, 6, 7].map((d) => availableSlots(svc.id, lagosDate(Date.now() + d * 86400_000))[0]).find(Boolean)!;
     const created = await bookApi(jsonRequest('POST', { serviceId: svc.id, startsAt: slot.startsAt }));
     expect(created.status).toBe(201);
     const { booking } = await created.json();

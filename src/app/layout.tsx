@@ -9,6 +9,7 @@ import { PageViewTracker } from '@/components/analytics/PageViewTracker';
 import { ServiceWorkerRegister } from '@/components/analytics/ServiceWorkerRegister';
 import { ErrorTracking } from '@/components/monitoring/ErrorTracking';
 import { DeviceLocation } from '@/components/layout/DeviceLocation';
+import { SupportChatWidget } from '@/components/support/SupportChatWidget';
 
 // Removed geistSans and geistMono initializations
 
@@ -33,6 +34,7 @@ export default function RootLayout({
             <ErrorTracking />
             <DeviceLocation />
             {children}
+            <SupportChatWidget />
             <Toaster />
           </CartProvider>
         </AuthProvider>

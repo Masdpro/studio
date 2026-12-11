@@ -10,7 +10,7 @@ import { tap } from './ui';
 // Screens with the bottom tab bar (the button sits just above it there).
 const WITH_TABS = new Set(['/', '/activity', '/cart', '/account', '/vendor']);
 // Screens where a chat button would get in the way (chats themselves, sign-in, paying).
-const HIDDEN = [/^\/chat/, /^\/messages\//, /^\/sign-in/, /^\/register/, /^\/checkout/];
+const HIDDEN = [/^\/chat/, /^\/messages\//, /^\/sign-in/, /^\/register/, /^\/checkout/, /^\/welcome/, /^\/setup/];
 
 /**
  * The chat button that floats on every screen: messages and Help & support. It is see-through so it
@@ -23,7 +23,7 @@ export function ChatButton() {
   const insets = useSafeAreaInsets();
   const hidden = HIDDEN.some((r) => r.test(path));
   const notes = useGet<{ unread: number }>(['messages-unread'], user && !hidden ? '/api/messages' : null, { refetchInterval: 30000 });
-  const support = useGet<{ unread: number }>(['support-unread'], user && !hidden ? '/api/support/ticket' : null, { refetchInterval: 30000 });
+  const support = useGet<{ unread: number }>(['support-unread'], user && !hidden ? '/api/support/ticket?peek=1' : null, { refetchInterval: 30000 });
   if (hidden) return null;
   // Just above the floating tab bar (68 tall, sitting max(inset, 12) + 4 off the bottom), else low on the right.
   const bottom = WITH_TABS.has(path) ? 68 + Math.max(insets.bottom, 12) + 4 + 12 : insets.bottom + 96;

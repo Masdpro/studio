@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { OrEmail, SocialButtons } from '@/components/SocialButtons';
 import { Button, Field, H1, Screen, Txt } from '@/components/ui';
 import { API_URL } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -39,6 +40,8 @@ export default function SignIn() {
     <Screen edges={[]}>
       <H1 style={{ marginTop: 8 }}>Welcome back</H1>
       <Txt muted style={{ marginBottom: 20 }}>Sign in to shop, book and manage your business.</Txt>
+      <SocialButtons onError={setError} />
+      <OrEmail />
       <Field label="Email" {...checks.input('email', email, setEmail)}  autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
       <Field label="Password" {...checks.input('password', password, setPassword)}  secureTextEntry autoComplete="password" textContentType="password" onSubmitEditing={submit} />
       {error ? <Txt color={c.danger} style={{ marginBottom: 12 }}>{error}</Txt> : null}

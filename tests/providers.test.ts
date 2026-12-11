@@ -32,26 +32,36 @@ function bookableProvider(approval: 'pending' | 'approved' = 'approved', userId?
 }
 
 describe('registering a service business', () => {
-  it('a new account chooses services: a provider profile is created and waits for review', async () => {
+  it('a new email cannot sign up straight into a business: everyone starts as a customer', async () => {
     const email = `kemi-${Date.now()}@test.local`;
     const res = await register(post({ email, password: 'password123', role: 'provider', phone: '08031234567', profile }));
-    expect(res.status).toBe(201);
-    const user = db.select().from(users).where(eq(users.email, email)).get()!;
-    expect(user.role).toBe('provider');
-    expect(getUserRoles(user.id)).toEqual(['customer', 'provider']);
-    const p = db.select().from(serviceProviders).where(eq(serviceProviders.id, user.id)).get()!;
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('CUSTOMER_FIRST');
+    expect(db.select().from(users).where(eq(users.email, email)).get()).toBeUndefined();
+  });
+
+  it('a shopper adding a service business gets a provider profile that waits for review', async () => {
+    const email = `kemi2-${Date.now()}@test.local`;
+    const id = makeUser();
+    db.update(users).set({ email, passwordHash: await bcrypt.hash('password123', 4) }).where(eq(users.id, id)).run();
+    const res = await register(post({ email, password: 'password123', role: 'provider', phone: '08031234567', profile }));
+    expect(res.status).toBe(200);
+    expect(getUserRoles(id)).toEqual(['customer', 'provider']);
+    const p = db.select().from(serviceProviders).where(eq(serviceProviders.id, id)).get()!;
     expect(p).toMatchObject({ businessName: 'Kemi Braids', category: 'beauty', approvalStatus: 'pending', slug: 'kemi-braids', area: 'Surulere' });
     // Like delivery agents, providers prove who they are (they often work in customers' homes).
-    const state = getVerificationState(user.id)!;
+    const state = getVerificationState(id)!;
     expect(state.tradingRoles.map((r) => [r.role, r.requiredDocuments.map((d) => d.kind)])).toEqual([['provider', ['government_id', 'selfie']]]);
   });
 
-  it('a missing detail stops sign-up and leaves no half-made account', async () => {
+  it('a missing detail stops adding the business and leaves no half-made profile', async () => {
     const email = `broken-${Date.now()}@test.local`;
+    const id = makeUser();
+    db.update(users).set({ email, passwordHash: await bcrypt.hash('password123', 4) }).where(eq(users.id, id)).run();
     const res = await register(post({ email, password: 'password123', role: 'provider', phone: '08031234567', profile: { ...profile, category: 'astrology' } }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/kind of service/);
-    expect(db.select().from(users).where(eq(users.email, email)).get()).toBeUndefined();
+    expect(db.select().from(serviceProviders).where(eq(serviceProviders.id, id)).get()).toBeUndefined();
   });
 
   it('one login can own a store and a service business; each is approved on its own', async () => {

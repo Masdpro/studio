@@ -1,6 +1,6 @@
 import type { Instrumentation } from 'next';
 
-/** Runs once when the server starts: error tracking, the quarterly price update, booking reminders and log clean-up. */
+/** Runs once when the server starts: error tracking, the quarterly price update, booking reminders, support chat time-outs and log clean-up. */
 export async function register() {
   // Written this way so the Node-only code is left out of the edge (middleware) build.
   if (process.env.NEXT_RUNTIME === 'nodejs') {
@@ -13,6 +13,8 @@ export async function register() {
     startBookingSchedule();
     const { startShopPinBackfill } = await import('./lib/services/shop-pins');
     startShopPinBackfill();
+    const { startSupportSchedule } = await import('./lib/services/support');
+    startSupportSchedule();
   }
   if (process.env.NEXT_RUNTIME === 'edge') {
     await import('./sentry.edge.config');

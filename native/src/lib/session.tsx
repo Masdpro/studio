@@ -9,6 +9,8 @@ type SessionState = {
   ready: boolean;
   user: User | null;
   signIn: (email: string, password: string) => Promise<User>;
+  /** Google / Apple: signs in, or creates a customer account (`created`). */
+  signInWithSocial: (provider: 'google' | 'apple', idToken: string, name?: string | null) => Promise<{ user: User; created: boolean }>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   has: (role: Role) => boolean;
@@ -56,14 +58,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, [clear, refresh]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const res = await api<{ token: string; user: User }>('/api/mobile/session', { body: { email: email.trim(), password } });
+  const keep = useCallback(async (res: { token: string; user: User }) => {
     setApiToken(res.token);
     await Promise.all([storage.set(TOKEN, res.token), storage.set(USER, JSON.stringify(res.user))]);
     queryClient.clear();
     setUser(res.user);
-    return res.user;
   }, []);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const res = await api<{ token: string; user: User }>('/api/mobile/session', { body: { email: email.trim(), password } });
+    await keep(res);
+    return res.user;
+  }, [keep]);
+
+  const signInWithSocial = useCallback(async (provider: 'google' | 'apple', idToken: string, name?: string | null) => {
+    const res = await api<{ token: string; user: User; created: boolean }>('/api/mobile/social', { body: { provider, idToken, name: name ?? undefined } });
+    await keep(res);
+    return { user: res.user, created: res.created };
+  }, [keep]);
 
   // Stop this phone's notifications for the account first, while still signed in.
   const signOut = useCallback(async () => {
@@ -72,8 +84,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [clear]);
 
   const value = useMemo<SessionState>(
-    () => ({ ready, user, signIn, signOut, refresh, has: (r) => !!user?.roles?.includes(r) }),
-    [ready, user, signIn, signOut, refresh]
+    () => ({ ready, user, signIn, signInWithSocial, signOut, refresh, has: (r) => !!user?.roles?.includes(r) }),
+    [ready, user, signIn, signInWithSocial, signOut, refresh]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

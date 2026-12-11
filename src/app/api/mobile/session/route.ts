@@ -35,16 +35,21 @@ export async function POST(request: Request) {
   }
   if (!user) return NextResponse.json({ error: 'That email and password don’t match.', code: 'INVALID' }, { status: 401 });
 
+  return NextResponse.json(await mobileSession(user));
+}
+
+/** The app's sign-in token and account details for a signed-in user (shared with Google/Apple sign-in). */
+export async function mobileSession(user: NonNullable<Awaited<ReturnType<typeof checkCredentials>>>) {
   const token = await encode({
     secret: process.env.NEXTAUTH_SECRET!,
     maxAge: MOBILE_SESSION_SECONDS,
     token: { sub: user.id, id: user.id, role: user.role, sv: currentSessionVersion(user.id) ?? 0, name: user.name, email: user.email },
   });
-  return NextResponse.json({
+  return {
     token,
     expiresAt: Date.now() + MOBILE_SESSION_SECONDS * 1000,
     user: { id: user.id, email: user.email, name: getDisplayName(user.id) ?? user.name, role: user.role, roles: getUserRoles(user.id), ownVendorId: ownBusinessId(user.id) ?? null },
-  });
+  };
 }
 
 /** GET — who the app is signed in as (the app sends its token as `Authorization: Bearer`). 401 when signed out. */

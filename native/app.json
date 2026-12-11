@@ -12,7 +12,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.cbuyapp.closebuy",
@@ -69,6 +70,7 @@
           "defaultChannel": "default"
         }
       ],
+      "expo-apple-authentication",
       "./plugins/with-release-signing"
     ],
     "experiments": {

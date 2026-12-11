@@ -2,6 +2,7 @@ import { router, Stack } from 'expo-router';
 import { AlertTriangle, BarChart3, CircleHelp, ClipboardList, GitBranch, MapPin, Package, Plus, Store, ThumbsUp, Wallet } from 'lucide-react-native';
 import { View } from 'react-native';
 import { DashboardHeader } from '@/components/Dashboard';
+import { SetupChecklist } from '@/components/SetupChecklist';
 import { QuickTour, replayTour, useQuickTour } from '@/components/QuickTour';
 import { AppTabBar } from '@/components/TabBar';
 import { ApprovalBanner, Stat } from '@/components/Stat';
@@ -44,6 +45,19 @@ export default function VendorHome() {
           { icon: GitBranch, label: 'Branches', onPress: () => router.push('/vendor/branches') },
           { icon: ThumbsUp, label: 'Reviews', onPress: () => router.push('/vendor/reviews') },
           { icon: CircleHelp, label: 'How it works', onPress: () => replayTour('vendor') },
+        ]}
+      />
+      {/* A new store's first steps; the core one is getting the inventory up. */}
+      <SetupChecklist
+        side="shop"
+        style={{ marginTop: 16 }}
+        title="Set up your store"
+        subtitle="Finish these and buyers near you can start ordering."
+        steps={[
+          { label: 'Upload your inventory', detail: 'Pick items from ready-made lists, or add your own with photos and prices', done: (products.data?.products.length ?? 0) > 0, onPress: () => router.push('/vendor/quick-add'), main: true },
+          { label: 'Drop your shop pin', detail: 'So buyers near you find you first', done: !!profile.data?.vendor && !noPin, onPress: () => router.push('/vendor/profile') },
+          { label: 'Verify your identity', detail: 'Your ID and business documents', done: !!approval?.documentsComplete || approval?.approvalStatus === 'approved', onPress: () => router.push('/verification') },
+          { label: 'Get approved to sell', detail: 'We review your documents, usually within a day', done: approval?.approvalStatus === 'approved' },
         ]}
       />
       <View style={{ height: 14 }} />

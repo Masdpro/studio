@@ -1,6 +1,6 @@
 import { useGet } from './query';
 
-type RoleState = { role: string; approvalStatus: string; approvalNote: string | null; mayTrade: boolean };
+type RoleState = { role: string; approvalStatus: string; approvalNote: string | null; mayTrade: boolean; documentsComplete?: boolean };
 
 /** Verification status for one of the person's business roles. */
 export function useRoleApproval(role: 'vendor' | 'provider' | 'delivery_agent') {

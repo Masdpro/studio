@@ -63,7 +63,7 @@ export default function SupportCase() {
           const mine = m.sender === 'admin';
           return (
             <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: mine ? c.primary : c.card, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, borderWidth: mine ? 0 : 1, borderStyle: m.sender === 'ai' ? 'dashed' : 'solid', borderColor: c.border }}>
-              <Txt side="shop" size={11} color={mine ? c.onPrimary : c.muted}>{m.sender === 'ai' ? 'Assistant' : m.sender === 'user' ? 'Customer' : 'You'} · {time(m.createdAt)}</Txt>
+              <Txt side="shop" size={11} color={mine ? c.onPrimary : c.muted}>{m.sender === 'ai' ? 'Automatic reply' : m.sender === 'user' ? 'Customer' : 'You'} · {time(m.createdAt)}</Txt>
               <Txt side="shop" size={15} color={mine ? c.onPrimary : c.text} selectable>{m.body}</Txt>
             </View>
           );

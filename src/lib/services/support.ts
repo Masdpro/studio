@@ -3,11 +3,14 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { supportMessages, supportTickets, users } from '@/db/schema';
 import { createNotification } from '@/lib/services/notifications';
+import { log } from '@/lib/log';
 
 /**
- * Help & support with a person: the customer taps "Talk to a person" in the help chat, the case lands in
- * the admin support inbox (admins are notified), and the team's replies show in the customer's chat.
- * One open case per customer; a new message after a case was closed opens a new one.
+ * Help & support chats with Closebuy's team. Each chat (a "case") is its own conversation in the customer's
+ * chat list, next to their chats with businesses, with its own history. The customer's first message opens
+ * a chat (with an automatic reply) and lands in the admin support inbox. When the team has replied and the
+ * customer goes quiet, a reminder goes out after 25 minutes and the chat closes after 30. A new message
+ * after that starts a new chat. Only one chat is open at a time.
  */
 
 export class SupportError extends Error {
@@ -17,10 +20,18 @@ export class SupportError extends Error {
 }
 
 export const MAX_SUPPORT_MESSAGE = 1500;
-const MAX_TRANSCRIPT = 20;
+/** Quiet time after the team's last reply before the reminder, and before the chat closes. */
+export const REMIND_AFTER_MS = 25 * 60_000;
+export const CLOSE_AFTER_MS = 30 * 60_000;
 
 type Ticket = typeof supportTickets.$inferSelect;
 export type SupportLine = { id: string; sender: 'user' | 'admin' | 'ai'; body: string; createdAt: Date };
+
+/** The automatic first reply on a new chat. */
+export const autoReply = (number: string) =>
+  `Thanks for reaching out! We've received your message and opened case ${number}. A member of our team will reply here as soon as possible. You can add more details in the meantime.`;
+export const REMINDER = "Are you still there? This chat will close in 5 minutes if we don't hear from you.";
+export const CLOSED_NOTE = 'This chat has been closed because we didn’t hear back. If you still need help, start a new chat anytime.';
 
 const preview = (s: string) => (s.length > 90 ? `${s.slice(0, 87)}…` : s);
 export const caseNumber = (id: string) => `#${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
@@ -41,45 +52,73 @@ function openTicketOf(userId: string): Ticket | undefined {
   return db.select().from(supportTickets).where(and(eq(supportTickets.userId, userId), eq(supportTickets.status, 'open'))).orderBy(desc(supportTickets.lastMessageAt)).get();
 }
 
-/** The customer's current case (open, or the most recent closed one) with its messages; marks the team's replies read. */
-export function myTicket(userId: string) {
-  const t = openTicketOf(userId) ?? db.select().from(supportTickets).where(eq(supportTickets.userId, userId)).orderBy(desc(supportTickets.lastMessageAt)).get();
+function ownTicket(userId: string, ticketId: string): Ticket {
+  const t = db.select().from(supportTickets).where(and(eq(supportTickets.id, ticketId), eq(supportTickets.userId, userId))).get();
+  if (!t) throw new SupportError('Chat not found.', 404);
+  return t;
+}
+
+/** Lines from the team (replies, reminders, the closing note) the customer hasn't seen yet. */
+const unseen = (t: Ticket, lines: SupportLine[]) => lines.filter((l) => l.sender !== 'user' && (!t.userReadAt || l.createdAt > t.userReadAt)).length;
+
+/**
+ * One chat with its history: `ticketId`, or else the open chat ({ ticket: null } when there is none, i.e. a
+ * new chat). Marks the team's lines read.
+ */
+export function myTicket(userId: string, ticketId?: string | null) {
+  const t = ticketId ? ownTicket(userId, ticketId) : openTicketOf(userId);
   if (!t) return { ticket: null };
   db.update(supportTickets).set({ userReadAt: new Date() }).where(eq(supportTickets.id, t.id)).run();
   return { ticket: { id: t.id, number: caseNumber(t.id), status: t.status, createdAt: t.createdAt }, messages: linesOf(t.id) };
 }
 
-/** Unread replies from the team, for the chat button's dot. */
+/** The customer's support chats for their chat list, newest activity first (nothing marked read). */
+export function myCases(userId: string) {
+  const list = db.select().from(supportTickets).where(eq(supportTickets.userId, userId)).orderBy(desc(supportTickets.lastMessageAt)).limit(50).all();
+  return list.map((t) => {
+    const lines = linesOf(t.id);
+    const last = lines[lines.length - 1];
+    return {
+      id: t.id,
+      number: caseNumber(t.id),
+      status: t.status,
+      lastAt: last?.createdAt ?? t.lastMessageAt,
+      last: last ? { body: preview(last.body), mine: last.sender === 'user' } : null,
+      unread: unseen(t, lines),
+    };
+  });
+}
+
+/** Unseen lines from the team across all the customer's chats, for the chat button's dot. */
 export function unreadReplies(userId: string): number {
-  const t = openTicketOf(userId);
-  if (!t) return 0;
-  const lines = linesOf(t.id);
-  return lines.filter((l) => l.sender === 'admin' && (!t.userReadAt || l.createdAt > t.userReadAt)).length;
+  return myCases(userId).reduce((n, c) => n + c.unread, 0);
 }
 
 /**
- * The customer writes to a person. Starts a case if none is open (keeping what they asked the
- * assistant, so the team has the context) and tells every admin.
+ * The customer writes to the team: into their open chat, or a new one if none is open. `ticketId`, when
+ * given, is the chat they're looking at; a closed one can't be written in (they start a new chat instead).
  */
-export async function customerWrites(userId: string, input: { body?: unknown; transcript?: unknown }) {
+export async function customerWrites(userId: string, input: { body?: unknown; ticketId?: unknown }) {
   const body = clean(input.body);
+  if (typeof input.ticketId === 'string' && input.ticketId) {
+    const viewed = ownTicket(userId, input.ticketId);
+    if (viewed.status === 'closed') throw new SupportError('This chat is closed. Start a new chat to write to us.', 409);
+  }
   const now = new Date();
   let t = openTicketOf(userId);
   const isNew = !t;
   if (!t) {
-    const id = randomUUID();
-    db.insert(supportTickets).values({ id, userId, status: 'open', lastMessageAt: now, userReadAt: now, createdAt: now }).run();
+    db.insert(supportTickets).values({ id: randomUUID(), userId, status: 'open', lastMessageAt: now, userReadAt: now, createdAt: now }).run();
     t = openTicketOf(userId)!;
-    const transcript = Array.isArray(input.transcript) ? input.transcript : [];
-    let at = now.getTime() - transcript.length - 1;
-    for (const l of transcript.slice(-MAX_TRANSCRIPT)) {
-      const role = l?.role === 'ai' ? 'ai' : l?.role === 'user' ? 'user' : null;
-      const text = typeof l?.text === 'string' ? l.text.trim().slice(0, MAX_SUPPORT_MESSAGE) : '';
-      if (role && text) db.insert(supportMessages).values({ id: randomUUID(), ticketId: id, sender: role, body: text, createdAt: new Date(at++) }).run();
-    }
   }
   db.insert(supportMessages).values({ id: randomUUID(), ticketId: t.id, sender: 'user', body, createdAt: now }).run();
-  db.update(supportTickets).set({ lastMessageAt: now, userReadAt: now }).where(eq(supportTickets.id, t.id)).run();
+  let seenUntil = now;
+  if (isNew) {
+    // An automatic reply, so the customer knows the message arrived while they wait for a person.
+    seenUntil = new Date(now.getTime() + 1);
+    db.insert(supportMessages).values({ id: randomUUID(), ticketId: t.id, sender: 'ai', body: autoReply(caseNumber(t.id)), createdAt: seenUntil }).run();
+  }
+  db.update(supportTickets).set({ lastMessageAt: now, userReadAt: seenUntil }).where(eq(supportTickets.id, t.id)).run();
 
   const who = db.select({ n: users.displayName, e: users.email }).from(users).where(eq(users.id, userId)).get();
   const name = who?.n?.trim() || who?.e || 'A customer';
@@ -87,13 +126,54 @@ export async function customerWrites(userId: string, input: { body?: unknown; tr
   for (const a of admins) {
     await createNotification({
       userId: a.id,
-      message: `${isNew ? 'New support case' : 'Support'} ${caseNumber(t.id)} · ${name}: ${preview(body)}`,
+      message: `${isNew ? 'New support chat' : 'Support'} ${caseNumber(t.id)} · ${name}: ${preview(body)}`,
       category: 'Activity',
       link: `/admin/support?t=${t.id}`,
       iconName: 'MessageSquare',
     });
   }
-  return myTicket(userId);
+  return myTicket(userId, t.id);
+}
+
+/**
+ * Closes chats the customer has gone quiet on: once the team has replied and the customer hasn't answered,
+ * a reminder goes out (in the chat and as a notification) after 25 minutes, and the chat closes after 30.
+ * A chat still waiting on the team is never closed. Runs every minute.
+ */
+export async function runSupportTimeouts(now = Date.now()) {
+  let reminded = 0;
+  let closed = 0;
+  const open = db.select().from(supportTickets).where(eq(supportTickets.status, 'open')).all();
+  for (const t of open) {
+    const lines = linesOf(t.id);
+    let lastTeam = -1;
+    lines.forEach((l, i) => { if (l.sender === 'admin') lastTeam = i; });
+    if (lastTeam < 0) continue; // nobody from the team has answered yet
+    const after = lines.slice(lastTeam + 1);
+    if (after.some((l) => l.sender === 'user')) continue; // the customer answered: it's the team's turn
+    const quiet = now - lines[lastTeam].createdAt.getTime();
+    if (quiet >= CLOSE_AFTER_MS) {
+      db.insert(supportMessages).values({ id: randomUUID(), ticketId: t.id, sender: 'ai', body: CLOSED_NOTE, createdAt: new Date(now) }).run();
+      db.update(supportTickets).set({ status: 'closed', lastMessageAt: new Date(now) }).where(eq(supportTickets.id, t.id)).run();
+      closed++;
+    } else if (quiet >= REMIND_AFTER_MS && !after.some((l) => l.body === REMINDER)) {
+      db.insert(supportMessages).values({ id: randomUUID(), ticketId: t.id, sender: 'ai', body: REMINDER, createdAt: new Date(now) }).run();
+      db.update(supportTickets).set({ lastMessageAt: new Date(now) }).where(eq(supportTickets.id, t.id)).run();
+      await createNotification({ userId: t.userId, message: `Closebuy support: ${REMINDER}`, category: 'Activity', link: `/support?t=${t.id}`, iconName: 'MessageSquare' });
+      reminded++;
+    }
+  }
+  return { reminded, closed };
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+/** Starts the once-a-minute support chat timer (server start). */
+export function startSupportSchedule() {
+  if (timer || process.env.NODE_ENV === 'test') return;
+  timer = setInterval(() => {
+    runSupportTimeouts().catch((err) => log.error('Support chat timer failed', { area: 'jobs', err }));
+  }, 60_000);
+  timer.unref?.();
 }
 
 /** The admin inbox: open cases first, newest activity first. */
@@ -134,15 +214,20 @@ export function ticketForAdmin(id: string) {
 export async function adminReplies(adminId: string, id: string, bodyIn: unknown) {
   const body = clean(bodyIn);
   const t = ticketById(id);
+  // Replying reopens a closed chat, unless the customer has since started another one.
+  const newer = t.status === 'closed' ? openTicketOf(t.userId) : undefined;
+  if (newer) throw new SupportError(`This chat is closed and the customer has a newer one open (${caseNumber(newer.id)}). Reply there.`, 409);
   const now = new Date();
   db.insert(supportMessages).values({ id: randomUUID(), ticketId: id, sender: 'admin', senderId: adminId, body, createdAt: now }).run();
   db.update(supportTickets).set({ lastMessageAt: now, adminReadAt: now, status: 'open' }).where(eq(supportTickets.id, id)).run();
-  await createNotification({ userId: t.userId, message: `Closebuy support: ${preview(body)}`, category: 'Activity', link: '/support', iconName: 'MessageSquare' });
+  await createNotification({ userId: t.userId, message: `Closebuy support: ${preview(body)}`, category: 'Activity', link: `/support?t=${id}`, iconName: 'MessageSquare' });
   return ticketForAdmin(id);
 }
 
 export function setStatus(id: string, status: 'open' | 'closed') {
-  ticketById(id);
+  const t = ticketById(id);
+  const newer = status === 'open' && t.status === 'closed' ? openTicketOf(t.userId) : undefined;
+  if (newer) throw new SupportError(`The customer has a newer chat open (${caseNumber(newer.id)}).`, 409);
   db.update(supportTickets).set({ status }).where(eq(supportTickets.id, id)).run();
   return ticketForAdmin(id);
 }

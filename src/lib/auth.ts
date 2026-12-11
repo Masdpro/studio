@@ -8,6 +8,7 @@ import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 import { KEEP_SECONDS } from '@/lib/keep-signed-in';
+import { accountForSocial, SocialError, verifySocialToken } from '@/lib/social-auth';
 import { clearFailedPasswords, isLockedOut, recordFailedPassword, isIpLockedOut, recordFailedIp } from '@/lib/login-throttle';
 
 /**
@@ -59,6 +60,24 @@ export const authOptions: NextAuthOptions = {
         const h = (req?.headers ?? {}) as Record<string, string | undefined>;
         const ip = (h['fly-client-ip'] || (h['x-forwarded-for'] ?? '').split(',')[0] || h['x-real-ip'] || 'unknown').trim() || 'unknown';
         return checkCredentials(credentials.email, credentials.password, ip);
+      },
+    }),
+    // Google / Apple: the sign-in screen passes the provider's ID token, checked in social-auth.
+    CredentialsProvider({
+      id: 'social',
+      name: 'Google or Apple',
+      credentials: { provider: { type: 'text' }, idToken: { type: 'text' }, name: { type: 'text' } },
+      async authorize(credentials) {
+        const provider = credentials?.provider === 'apple' ? 'apple' : credentials?.provider === 'google' ? 'google' : null;
+        if (!provider || !credentials?.idToken) return null;
+        try {
+          const identity = await verifySocialToken(provider, credentials.idToken, credentials.name);
+          const u = await accountForSocial(identity);
+          return { id: u.id, email: u.email, name: u.name, role: u.role };
+        } catch (err) {
+          // next-auth shows the message as the sign-in error.
+          throw new Error(err instanceof SocialError ? err.message : 'Could not sign in. Try again.');
+        }
       },
     }),
   ],

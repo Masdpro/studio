@@ -97,7 +97,7 @@ export function AccountVerification({ focus }: { focus?: 'vendor' | 'delivery_ag
       if (body.action === 'send') {
         setCodeSent(true);
         setDevCode(data.devCode ?? null);
-        toast({ title: 'Code sent', description: `We texted a 6-digit code to ${data.phone}.` });
+        toast({ title: 'Code sent', description: data.via === 'whatsapp' ? `We sent a 6-digit code to ${data.phone} on WhatsApp.` : `We texted a 6-digit code to ${data.phone}.` });
       } else {
         setCode('');
         setCodeSent(false);
@@ -170,7 +170,7 @@ export function AccountVerification({ focus }: { focus?: 'vendor' | 'delivery_ag
             <p className="text-sm text-muted-foreground">{state.phone} is verified.</p>
           ) : !state.phoneRequired ? (
             <p className="text-sm text-muted-foreground">
-              {state.phone ? `${state.phone} is saved on your account.` : 'No phone number yet.'} Phone verification by SMS isn&apos;t switched on yet, so there&apos;s nothing to do here for now.
+              {state.phone ? `${state.phone} is saved on your account.` : 'No phone number yet.'} Phone verification isn&apos;t switched on yet, so there&apos;s nothing to do here for now.
             </p>
           ) : (
             <>
@@ -198,7 +198,7 @@ export function AccountVerification({ focus }: { focus?: 'vendor' | 'delivery_ag
                 <Alert>
                   <FlaskConical className="h-4 w-4" />
                   <AlertDescription>
-                    Development mode — no real SMS is sent. Your code is <span className="font-mono font-semibold">{devCode}</span>.
+                    Development mode — no real code is sent. Your code is <span className="font-mono font-semibold">{devCode}</span>.
                   </AlertDescription>
                 </Alert>
               )}

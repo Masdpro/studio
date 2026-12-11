@@ -4,6 +4,7 @@ import { MapPin, Navigation } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
+import { SetupChecklist } from '@/components/SetupChecklist';
 import { ApprovalBanner } from '@/components/Stat';
 import { ReviewList, ReviewScore, type ReviewItem, type ReviewSummary } from '@/components/Reviews';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Loading, Pill, Row, Screen, Sheet, Txt } from '@/components/ui';
@@ -64,6 +65,17 @@ export default function AgentHome() {
       <Stack.Screen options={{ title: 'Deliveries', headerRight: () => <TourButton kind="agent" /> }} />
       <QuickTour kind="agent" visible={tour.open} onClose={tour.close} />
       <ApprovalBanner side="shop" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
+      <SetupChecklist
+        side="shop"
+        style={{ marginTop: 12 }}
+        title="Start delivering"
+        subtitle="Three steps to your first delivery fee."
+        steps={[
+          { label: 'Verify your identity', detail: 'Your ID and a quick selfie', done: !!approval?.documentsComplete || approval?.approvalStatus === 'approved', onPress: () => router.push('/verification') },
+          { label: 'Get approved', detail: 'We review it, usually within a day', done: approval?.approvalStatus === 'approved' },
+          { label: 'Take your first delivery', detail: 'Open Available and tap Take this delivery', done: done.length > 0 || mine.length > 0, onPress: () => setTab('open'), main: true },
+        ]}
+      />
       {reviews.data?.summary.total ? (
         <Card side="shop" style={{ marginTop: 12 }}>
           <Row style={{ justifyContent: 'space-between' }}>

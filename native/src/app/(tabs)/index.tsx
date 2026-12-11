@@ -6,6 +6,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductCard, ServiceCard, StoreCard, useGridWidth, useQuickAdd } from '@/components/cards';
 import { ALL_PLACES, FilterField, FilterSheet, HomeSearch, LocationPicker, Picker, type Place } from '@/components/HomeFilters';
+import { GettingStarted } from '@/components/GettingStarted';
 import { useQuickTour } from '@/components/QuickTour';
 import { SpotlightTour, TourTarget, type TourStep } from '@/components/Spotlight';
 import { Empty, ErrorNote, Loading, Row, Txt, tap } from '@/components/ui';
@@ -158,6 +159,7 @@ function ShopHome() {
               <TourTarget id="search">
               <HomeSearch side="shop" value={search} onChange={setSearch} placeholder="Search items or shops…" activeCount={active} onFilters={() => setFilters(true)} />
               </TourTarget>
+              {!search ? <GettingStarted /> : null}
               {error ? <View style={{ marginTop: 14 }}><ErrorNote error={error} onRetry={refetch} /></View> : null}
               {isLoading ? <Loading /> : null}
             </View>

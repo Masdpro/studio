@@ -1,3 +1,4 @@
+import { OrEmail, SocialButtons } from '@/components/SocialButtons';
 import { ShopPinField, type Pin } from '@/components/ShopPinField';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -30,6 +31,9 @@ function rulesFor(kind: Kind, signedIn: boolean): Record<string, Rule> {
   if (!signedIn) out.password = rules.newPassword;
   return out;
 }
+const DASHBOARD: Record<Exclude<Kind, 'customer'>, string> = { vendor: '/vendor', provider: '/pro', delivery_agent: '/agent' };
+const KIND_WORD: Record<Exclude<Kind, 'customer'>, string> = { vendor: 'store', provider: 'service business', delivery_agent: 'delivery profile' };
+
 const KINDS: { id: Kind; label: string; blurb: string }[] = [
   { id: 'customer', label: 'Shop and book', blurb: 'Buy from local shops and book services' },
   { id: 'vendor', label: 'Sell products', blurb: 'Open a store on Closebuy' },
@@ -42,7 +46,10 @@ export default function Register() {
   const { c } = useSide();
   // ?kind=vendor (or delivery_agent, provider) opens the form for that kind of sign-up, from the account menu.
   const { kind: asked } = useLocalSearchParams<{ kind?: string }>();
-  const [kind, setKind] = useState<Kind>(asked === 'vendor' || asked === 'delivery_agent' || asked === 'provider' ? asked : 'customer');
+  const askedBusiness = asked === 'vendor' || asked === 'delivery_agent' || asked === 'provider' ? asked : null;
+  // Everyone starts as a customer: signed out, this is the customer sign-up (a business asked for is
+  // added right after); signed in, it adds a business to the account.
+  const [kind, setKind] = useState<Kind>(user ? askedBusiness ?? 'vendor' : 'customer');
   const [f, setF] = useState<Record<string, string>>({ city: 'Lagos', country: 'Nigeria' });
   const set = (k: string) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const [captcha, setCaptcha] = useState<string | null>(null);
@@ -55,6 +62,8 @@ export default function Register() {
   const [codeLeft, setCodeLeft] = useState(false);
 
   const business = kind !== 'customer';
+  // A new customer sets their location next; one who came to add a business goes back to that form.
+  const afterSignUp = askedBusiness ? `/register?kind=${askedBusiness}` : '/setup';
   const fieldRules = useMemo(() => rulesFor(kind, !!user), [kind, user]);
   const checks = useFieldChecks<string>(fieldRules);
   /** Value, change and leave handlers plus the message for one entry. */
@@ -85,7 +94,7 @@ export default function Register() {
         // Already signed in: add the business to this account.
         const path = kind === 'vendor' ? '/api/vendor/profile' : kind === 'provider' ? '/api/provider/profile' : '/api/delivery-agent/profile';
         await api(path, { method: 'POST', body: profileFor(kind, f, user.email, pin) });
-        router.replace('/verification');
+        router.replace(DASHBOARD[kind as Exclude<Kind, 'customer'>]);
         return;
       }
       const profile = business ? profileFor(kind, f, email, pin) : undefined;
@@ -94,7 +103,7 @@ export default function Register() {
       });
       if (res.emailVerified) {
         await signIn(email, f.password ?? '');
-        router.replace(business ? '/verification' : '/');
+        router.replace(afterSignUp);
         return;
       }
       setPending({ email, password: f.password ?? '', devCode: res.devCode });
@@ -112,7 +121,7 @@ export default function Register() {
     try {
       await api('/api/auth/verify-email', { body: { email: pending.email, code: code.trim() } });
       await signIn(pending.email, pending.password);
-      router.replace(business ? '/verification' : '/');
+      router.replace(afterSignUp);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -136,15 +145,31 @@ export default function Register() {
 
   return (
     <Screen edges={[]}>
-      <H1>{user ? 'Add a business' : 'Join Closebuy'}</H1>
-      <Txt muted style={{ marginBottom: 14 }}>What would you like to do?</Txt>
-      {KINDS.filter((k) => !user || k.id !== 'customer').map((k) => (
+      {user ? (
+        <>
+          <H1>Add a business</H1>
+          <Txt muted style={{ marginBottom: 14 }}>What would you like to do?</Txt>
+        </>
+      ) : (
+        <>
+          <Txt size={13} weight="700" color={c.primary}>Step 1 of 3</Txt>
+          <H1>Create your account</H1>
+          <Txt muted style={{ marginBottom: 16, marginTop: 4 }}>
+            {askedBusiness
+              ? `Everyone on Closebuy starts as a customer. Create your account first, then you’ll add your ${KIND_WORD[askedBusiness]} straight after.`
+              : 'Shop from local stores and book trusted pros. You can add a store, deliveries or a service business later from Account.'}
+          </Txt>
+          <SocialButtons onError={setError} after={(created) => (askedBusiness ? `/register?kind=${askedBusiness}` : created ? '/setup' : '/')} />
+          <OrEmail />
+        </>
+      )}
+      {KINDS.filter((k) => user && k.id !== 'customer').map((k) => (
         <Card key={k.id} onPress={() => { setKind(k.id); checks.reset(); setError(null); }} style={{ marginBottom: 8, borderColor: kind === k.id ? c.primary : c.border, borderWidth: kind === k.id ? 2 : 1 }}>
           <Txt weight="700">{k.label}</Txt>
           <Txt muted size={13}>{k.blurb}</Txt>
         </Card>
       ))}
-      <View style={{ height: 12 }} />
+      {user ? <View style={{ height: 12 }} /> : null}
       {kind === 'customer' || kind === 'delivery_agent' ? <Field label="Your name" {...field('name')} autoComplete="name" /> : null}
       {kind === 'vendor' || kind === 'provider' ? <Field label="Business name" {...field('businessName')} /> : null}
       {kind === 'provider' ? (

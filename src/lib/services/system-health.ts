@@ -1,3 +1,4 @@
+import { otpChannel, phoneCodesConfigured } from '@/lib/notify';
 /** The checks behind the admin System health page. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,7 +62,7 @@ export function systemHealth(now = new Date()) {
   const service = (id: string, label: string, on: boolean, offDetail: string) =>
     checks.push({ id, label, status: on ? 'ok' : live ? 'warn' : 'off', detail: on ? 'Set up.' : offDetail });
   service('email', 'Email (Resend)', has('RESEND_API_KEY', 'EMAIL_FROM'), 'Not set up: emails are not sent.');
-  service('sms', 'SMS (Termii)', has('TERMII_API_KEY', 'TERMII_SENDER_ID'), 'Not set up: SMS codes are not sent.');
+  service('sms', otpChannel() === 'whatsapp' ? 'Phone codes (Termii WhatsApp)' : 'SMS (Termii)', phoneCodesConfigured(), 'Not set up: phone codes are not sent.');
   service('payments', 'Payments (Paystack)', has('PAYSTACK_SECRET_KEY'), 'Not set up: wallet top-ups and payouts are off.');
   service('turnstile', 'Bot check (Turnstile)', has('TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'), 'Not set up: sign-up has no bot check.');
 

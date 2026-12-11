@@ -2,6 +2,8 @@ import * as Location from 'expo-location';
 import { Check, Crosshair, MapPin } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { MAP_ORIGIN } from '@/lib/map-origin';
+import { currentPosition } from '@/lib/my-location';
 import { WebView } from 'react-native-webview';
 import { Button, Row, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -134,8 +136,9 @@ export function ShopPinField({
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) return setNote('Location is off for Closebuy. Drag the pin or tap the map instead.');
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      set({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'manual', true);
+      const pos = await currentPosition();
+      if (!pos) return setNote("We couldn't get your location. Turn on Location, or drag the pin or tap the map instead.");
+      set({ lat: pos.latitude, lng: pos.longitude }, 'manual', true);
     } catch {
       setNote("We couldn't get your location. Drag the pin or tap the map instead.");
     } finally {
@@ -151,7 +154,7 @@ export function ShopPinField({
       <View style={{ height: 220, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: c.border }}>
         <WebView
           ref={web as never}
-          source={{ html: MAP_HTML }}
+          source={{ html: MAP_HTML, baseUrl: MAP_ORIGIN }}
           originWhitelist={['*']}
           javaScriptEnabled
           nestedScrollEnabled

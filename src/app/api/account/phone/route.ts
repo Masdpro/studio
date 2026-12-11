@@ -1,3 +1,4 @@
+import { otpChannel } from '@/lib/notify';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
     if (!phone) return NextResponse.json({ error: 'Enter a valid Nigerian mobile number, e.g. 08012345678.' }, { status: 400 });
     const result = await sendPhoneCode(session.user.id, phone);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 429 });
-    return NextResponse.json({ ok: true, phone, devCode: exposeDevCodes ? result.devCode : undefined });
+    return NextResponse.json({ ok: true, phone, via: otpChannel(), devCode: exposeDevCodes ? result.devCode : undefined });
   }
 
   if (body.action === 'verify') {

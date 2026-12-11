@@ -84,7 +84,7 @@ export default function CustomerProfilePage() {
     try {
       const d = await call('/api/account/phone', 'POST', { action: 'send', phone });
       setCodeSent(true);
-      toast({ title: 'Code sent', description: d.devCode ? `Dev code: ${d.devCode}` : `We texted a 6-digit code to ${d.phone}.` });
+      toast({ title: 'Code sent', description: d.devCode ? `Dev code: ${d.devCode}` : d.via === 'whatsapp' ? `We sent a 6-digit code to ${d.phone} on WhatsApp.` : `We texted a 6-digit code to ${d.phone}.` });
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function verifyCode() {

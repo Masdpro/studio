@@ -62,8 +62,8 @@ export default function Verification() {
     setErr(null);
     setBusy('phone');
     try {
-      const r = await api<{ phone: string; devCode?: string }>('/api/account/phone', { body: { action: 'send', phone: phone || st?.phone } });
-      setCodeSent(r.devCode ? `Test code: ${r.devCode}` : `Code sent to ${r.phone}`);
+      const r = await api<{ phone: string; via?: 'whatsapp' | 'sms'; devCode?: string }>('/api/account/phone', { body: { action: 'send', phone: phone || st?.phone } });
+      setCodeSent(r.devCode ? `Test code: ${r.devCode}` : r.via === 'whatsapp' ? `Code sent to ${r.phone} on WhatsApp` : `Code sent to ${r.phone}`);
     } catch (e: any) {
       setErr(e.message);
     } finally {

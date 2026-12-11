@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { SocialButtons } from '@/components/auth/SocialButtons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -42,6 +43,7 @@ type CustomerRegistrationFormValues = z.infer<typeof customerRegistrationSchema>
 
 export function CustomerRegistrationForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { signUp, signIn } = useAuth();
   const [pending, setPending] = useState<{ email: string; password: string; devCode?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,9 @@ export function CustomerRegistrationForm() {
         onVerified={async () => {
           try {
             await signIn(pending.email, pending.password);
-            router.push('/shop');
+            // Back to where they started (e.g. adding a business), else the shop.
+            const next = searchParams.get('next');
+            router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/shop');
             router.refresh();
           } catch {
             router.push('/auth/login?verified=1');
@@ -104,6 +108,16 @@ export function CustomerRegistrationForm() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
+        <div className="mb-4">
+          <SocialButtons
+            label="signup"
+            onDone={() => {
+              const next = searchParams.get('next');
+              router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/shop');
+              router.refresh();
+            }}
+          />
+        </div>
         <Form {...form}>
           <form method="post" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField

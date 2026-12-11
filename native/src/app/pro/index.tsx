@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { BarChart3, CalendarCheck, ChevronRight, Clock, MessageSquare, Scissors, Store, Wallet } from 'lucide-react-native';
 import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
+import { SetupChecklist } from '@/components/SetupChecklist';
 import { ApprovalBanner, Stat } from '@/components/Stat';
 import { ReviewList, ReviewScore, type ReviewItem, type ReviewSummary } from '@/components/Reviews';
 import { Card, ErrorNote, ListItem, Loading, Row, Screen, Txt } from '@/components/ui';
@@ -21,6 +22,8 @@ export default function ProHome() {
   const s = q.data?.summary;
   const { user } = useSession();
   const reviews = useGet<{ summary: ReviewSummary; reviews: ReviewItem[] }>(['provider-reviews', user?.id], user ? `/api/providers/${user.id}/reviews?limit=10` : null);
+  const settings = useGet<{ settings: { weeklyHours: Record<string, unknown[]> } }>(['pro-settings'], '/api/provider/settings');
+  const hasHours = Object.values(settings.data?.settings.weeklyHours ?? {}).some((p) => p.length > 0);
   const chev = <ChevronRight color={c.muted} size={18} />;
   const icon = (I: typeof Clock) => <I color={c.text} size={20} />;
   return (
@@ -30,6 +33,20 @@ export default function ProHome() {
       {q.isLoading ? <Loading side="book" /> : null}
       <ErrorNote error={q.error} onRetry={q.refetch} />
       <ApprovalBanner side="book" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
+      {s ? (
+        <SetupChecklist
+          side="book"
+          style={{ marginTop: 12 }}
+          title="Set up your business"
+          subtitle="Finish these and customers near you can book you."
+          steps={[
+            { label: 'Add your first service', detail: 'Name, price and how long it takes, with photos of your work', done: s.services > 0, onPress: () => router.push('/pro/services'), main: true },
+            { label: 'Set your hours', detail: 'Customers only see times you’re free', done: hasHours, onPress: () => router.push('/pro/hours') },
+            { label: 'Verify your identity', detail: 'Your ID and a quick selfie', done: !!approval?.documentsComplete || approval?.approvalStatus === 'approved', onPress: () => router.push('/verification') },
+            { label: 'Get approved', detail: 'We review it, usually within a day', done: approval?.approvalStatus === 'approved' },
+          ]}
+        />
+      ) : null}
       {s ? (
         <>
           <Row style={{ flexWrap: 'wrap', marginTop: 12 }} gap={10}>

@@ -23,8 +23,10 @@ export function appRouteFor(link?: string): string | null {
   if (path.startsWith('/branch')) return '/vendor/sales?as=branch';
   if (path.startsWith('/provider')) return '/pro';
   if (path.startsWith('/delivery-agent')) return '/agent';
+  if ((x = m(/^\/admin\/support\/?\?.*t=([\w-]+)/))) return `/admin/support/${x[1]}`;
   if (path.startsWith('/admin/support')) return '/admin/support';
   if (path.startsWith('/admin')) return '/admin';
+  if ((x = m(/^\/support\/?\?.*t=([\w-]+)/))) return `/chat/help?t=${x[1]}`;
   if (path.startsWith('/support')) return '/chat/help';
   if ((x = m(/^\/services\/p\/([\w-]+)/))) return `/provider/${x[1]}`;
   return null;

@@ -112,7 +112,7 @@ function Inbox() {
                   <div key={m.id} className={cn('flex', m.sender === 'admin' ? 'justify-end' : 'justify-start')}>
                     <div className={cn('max-w-[80%] rounded-2xl px-3 py-2 text-sm', m.sender === 'admin' ? 'bg-primary text-primary-foreground' : m.sender === 'ai' ? 'border border-dashed bg-muted/40' : 'border bg-card')}>
                       <p className="mb-0.5 flex items-center gap-1 text-[11px] opacity-70">
-                        {m.sender === 'ai' ? <><Bot className="h-3 w-3" /> Assistant</> : m.sender === 'user' ? <><User className="h-3 w-3" /> Customer</> : 'Closebuy support'} · {when(m.createdAt)}
+                        {m.sender === 'ai' ? <><Bot className="h-3 w-3" /> Automatic reply</> : m.sender === 'user' ? <><User className="h-3 w-3" /> Customer</> : 'Closebuy support'} · {when(m.createdAt)}
                       </p>
                       <p className="whitespace-pre-wrap break-words">{m.body}</p>
                     </div>

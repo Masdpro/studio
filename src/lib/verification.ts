@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { deliveryAgents, serviceProviders, users, vendors, verificationCodes, verificationDocuments } from '@/db/schema';
-import { sendEmail, sendSms } from '@/lib/notify';
+import { deliverPhoneCode, phoneCodesConfigured, sendEmail } from '@/lib/notify';
 import { renderEmail } from '@/lib/email-template';
 
 export type DocumentKind = 'business_proof' | 'store_photo' | 'government_id' | 'selfie';
@@ -238,7 +238,7 @@ export async function sendPhoneCode(userId: string, phone: string): Promise<{ ok
     .values({ id: randomUUID(), userId, channel: 'phone', target: phone, codeHash: sha256(code), attempts: carried, expiresAt: new Date(Date.now() + PHONE_TTL_MS), createdAt: new Date() })
     .run();
   db.update(users).set({ phone, phoneVerifiedAt: null }).where(eq(users.id, userId)).run();
-  await sendSms(phone, `Your Closebuy verification code is ${code}. It expires in 10 minutes.`);
+  await deliverPhoneCode(phone, code);
   return { ok: true, devCode: code };
 }
 
@@ -258,13 +258,13 @@ export function confirmPhoneCode(userId: string, code: string): { ok: boolean; e
 /**
  * Whether vendors / agents must verify their phone by SMS before approval and trading.
  * PHONE_VERIFICATION=on|off forces it; otherwise it switches on by itself once SMS is
- * configured (TERMII_API_KEY and TERMII_SENDER_ID set).
+ * configured (TERMII_API_KEY plus TERMII_SENDER_ID, or TERMII_OTP_CHANNEL=whatsapp).
  */
 export function phoneVerificationRequired(): boolean {
   const flag = process.env.PHONE_VERIFICATION?.toLowerCase();
   if (flag === 'on') return true;
   if (flag === 'off') return false;
-  return !!(process.env.TERMII_API_KEY && process.env.TERMII_SENDER_ID);
+  return phoneCodesConfigured();
 }
 
 export function getVerificationState(userId: string) {
