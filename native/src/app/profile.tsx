@@ -13,8 +13,9 @@ import { useFieldChecks } from '@/lib/use-field-checks';
 
 const DETAIL_RULES = { name: rules.personName, address: rules.optional(rules.streetAddress) };
 const PASSWORD_RULES = { current: (v: string) => (v ? null : 'Enter your current password.'), next: rules.newPassword };
+const NEW_PASSWORD_RULES = { current: () => null, next: rules.newPassword };
 
-type Profile = { name: string; email: string; phone: string; phoneVerified: boolean; address: string };
+type Profile = { name: string; email: string; phone: string; phoneVerified: boolean; address: string; hasPassword?: boolean };
 
 export default function ProfileScreen() {
   const { c } = useSide();
@@ -31,7 +32,9 @@ export default function ProfileScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const details = useFieldChecks<'name' | 'address'>(DETAIL_RULES);
-  const pw = useFieldChecks<'current' | 'next'>(PASSWORD_RULES);
+  // Google sign-up accounts have no password yet: they set one without a current password.
+  const noPassword = p?.hasPassword === false;
+  const pw = useFieldChecks<'current' | 'next'>(noPassword ? NEW_PASSWORD_RULES : PASSWORD_RULES);
   useEffect(() => {
     if (p) {
       setName(p.name);
@@ -44,11 +47,11 @@ export default function ProfileScreen() {
     setErr(null);
     setMsg(null);
     if (what === 'details' ? !details.validateAll({ name, address }) : !pw.validateAll({ current, next })) return;
-    if (what === 'password' && current === next) return setErr('The new password must be different from your current one.');
+    if (what === 'password' && !noPassword && current === next) return setErr('The new password must be different from your current one.');
     setBusy(what);
     try {
-      await api('/api/account/profile', { method: 'PATCH', body: what === 'details' ? { name, address } : { currentPassword: current, newPassword: next } });
-      setMsg(what === 'details' ? 'Profile updated.' : 'Password changed.');
+      await api('/api/account/profile', { method: 'PATCH', body: what === 'details' ? { name, address } : noPassword ? { newPassword: next } : { currentPassword: current, newPassword: next } });
+      setMsg(what === 'details' ? 'Profile updated.' : noPassword ? 'Password set. You can now also sign in with your email and password.' : 'Password changed.');
       setMode('view');
       q.refetch();
       setCurrent('');
@@ -132,17 +135,18 @@ export default function ProfileScreen() {
           )}
           {mode === 'password' ? (
             <View>
-              <Field label="Current password" value={current} onChangeText={(v) => { setCurrent(v); pw.changed('current', v); }} onBlur={() => pw.blur('current', current)} error={pw.error('current')} secureTextEntry autoComplete="current-password" />
+              {noPassword ? <Txt size={13} muted style={{ marginBottom: 10 }}>You sign in with Google. Set a password if you’d also like to sign in with your email.</Txt> : null}
+              {noPassword ? null : <Field label="Current password" value={current} onChangeText={(v) => { setCurrent(v); pw.changed('current', v); }} onBlur={() => pw.blur('current', current)} error={pw.error('current')} secureTextEntry autoComplete="current-password" />}
               <Field label="New password" value={next} onChangeText={(v) => { setNext(v); pw.changed('next', v); }} onBlur={() => pw.blur('next', next)} error={pw.error('next')} secureTextEntry hint="At least 8 characters" autoComplete="new-password" />
               <Row gap={10}>
                 <Button kind="secondary" title="Cancel" onPress={() => setMode('view')} style={{ flex: 1 }} />
-                <Button title="Change password" onPress={() => save('password')} loading={busy === 'password'} disabled={pw.hasErrors} style={{ flex: 1 }} />
+                <Button title={noPassword ? 'Set password' : 'Change password'} onPress={() => save('password')} loading={busy === 'password'} disabled={pw.hasErrors} style={{ flex: 1 }} />
               </Row>
             </View>
           ) : null}
           {mode === 'view' ? (
             <Row gap={10} style={{ marginTop: 4 }}>
-              <Button kind="secondary" small title="Change password" onPress={() => startEdit('password')} style={{ flex: 1 }} />
+              <Button kind="secondary" small title={noPassword ? 'Set a password' : 'Change password'} onPress={() => startEdit('password')} style={{ flex: 1 }} />
               <Button small title="Edit profile" icon={<Pencil color={c.onPrimary} size={16} />} onPress={() => startEdit('details')} style={{ flex: 1 }} />
             </Row>
           ) : null}

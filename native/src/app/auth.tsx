@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { finishGoogle } from '@/lib/google-auth';
+import { finishGoogle, takeConfirm } from '@/lib/google-auth';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 
@@ -11,9 +11,11 @@ import { useColors } from '@/lib/side';
  */
 export default function AuthReturn() {
   const c = useColors('shop');
-  const { code } = useLocalSearchParams<{ code?: string }>();
+  // A ?confirm= link (Google confirmation before deleting) is read by the waiting screen, never signs in.
+  const { code, confirm } = useLocalSearchParams<{ code?: string; confirm?: string }>();
   const { exchangeCode, user } = useSession();
   useEffect(() => {
+    if (confirm) takeConfirm(confirm);
     const finishing = code ? finishGoogle(code, exchangeCode) : null;
     if (!finishing) {
       // Already handled by the sign-in button (or nothing to do): go back where we were.

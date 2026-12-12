@@ -411,7 +411,7 @@ export async function resetPasswordWithToken(userId: string, token: string, pass
   const user = db.select().from(users).where(eq(users.id, userId)).get();
   if (!user) return false;
   db.update(users)
-    .set({ passwordHash, sessionVersion: (user.sessionVersion ?? 0) + 1, emailVerifiedAt: user.emailVerifiedAt ?? new Date() })
+    .set({ passwordHash, passwordSet: true, sessionVersion: (user.sessionVersion ?? 0) + 1, emailVerifiedAt: user.emailVerifiedAt ?? new Date() })
     .where(eq(users.id, userId))
     .run();
   db.delete(verificationCodes).where(eq(verificationCodes.id, row.id)).run();

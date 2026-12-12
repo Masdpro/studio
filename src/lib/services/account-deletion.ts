@@ -43,7 +43,7 @@ import { deleteFile } from '@/lib/storage';
 import { log } from '@/lib/log';
 
 export class AccountDeletionError extends Error {
-  constructor(message: string, public code: 'WRONG_PASSWORD' | 'BLOCKED' | 'NOT_ALLOWED' | 'NOT_FOUND', public reasons: string[] = []) {
+  constructor(message: string, public code: 'WRONG_PASSWORD' | 'CONFIRM_FAILED' | 'BLOCKED' | 'NOT_ALLOWED' | 'NOT_FOUND', public reasons: string[] = []) {
     super(message);
   }
 }
@@ -93,11 +93,19 @@ export function deletionBlockers(userId: string): string[] {
   return reasons;
 }
 
-/** Deletes the account after checking the password. Throws AccountDeletionError when it can't. */
-export async function deleteAccount(userId: string, password: string, now = new Date()) {
+/**
+ * Deletes the account after checking the password, or, for an account made with Google/Apple that never set
+ * a password, `confirmedEmail`: the email a fresh Google/Apple confirmation proved (social-auth). Throws
+ * AccountDeletionError when it can't.
+ */
+export async function deleteAccount(userId: string, password: string, now = new Date(), confirmedEmail: string | null = null) {
   const user = db.select().from(users).where(eq(users.id, userId)).get();
   if (!user || user.email.endsWith('@deleted.cbuyapp.com')) throw new AccountDeletionError('Account not found.', 'NOT_FOUND');
-  if (!(await bcrypt.compare(String(password ?? ''), user.passwordHash))) throw new AccountDeletionError('That password isn’t right.', 'WRONG_PASSWORD');
+  if (user.passwordSet) {
+    if (!(await bcrypt.compare(String(password ?? ''), user.passwordHash))) throw new AccountDeletionError('That password isn’t right.', 'WRONG_PASSWORD');
+  } else if (!confirmedEmail || confirmedEmail.toLowerCase() !== user.email.toLowerCase()) {
+    throw new AccountDeletionError(confirmedEmail ? `That Google account isn’t the one on this Closebuy account (${user.email}).` : 'Confirm it’s you with Google first.', 'CONFIRM_FAILED');
+  }
 
   const reasons = deletionBlockers(userId);
   if (reasons.length) throw new AccountDeletionError('Your account can’t be deleted yet.', user.role === 'admin' ? 'NOT_ALLOWED' : 'BLOCKED', reasons);

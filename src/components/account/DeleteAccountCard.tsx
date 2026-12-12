@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { GoogleConfirm } from '@/components/auth/GoogleConfirm';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -26,19 +27,23 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const checks = useFieldChecks<'confirmText' | 'password'>(DELETE_RULES);
+  // Google sign-up accounts without a password confirm with Google instead.
+  const [needsPassword, setNeedsPassword] = useState(true);
+  const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
+  const checks = useFieldChecks<'confirmText' | 'password'>(needsPassword ? DELETE_RULES : { confirmText: DELETE_RULES.confirmText, password: () => null });
 
   const start = async () => {
-    setOpen(true); setBlockers(null); setPassword(''); setConfirmText(''); setError(null);
+    setOpen(true); setBlockers(null); setPassword(''); setGoogleIdToken(null); setConfirmText(''); setError(null);
     const res = await fetch('/api/account/delete', { cache: 'no-store' });
     const d = await res.json().catch(() => ({}));
     setBlockers(res.ok ? d.blockers ?? [] : [d.error ?? 'Could not check your account. Try again.']);
+    setNeedsPassword(d.needsPassword !== false);
   };
 
   const remove = async () => {
     setBusy(true); setError(null);
     try {
-      const res = await fetch('/api/account/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+      const res = await fetch('/api/account/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(needsPassword ? { password } : { googleIdToken }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (d.reasons?.length) setBlockers(d.reasons);
@@ -91,11 +96,12 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
                 <Input id="del-confirm" autoComplete="off" {...checks.field('confirmText', confirmText, setConfirmText)} />
                 <FieldError message={checks.error('confirmText')} />
               </div>
-              <div className="space-y-2">
+              {needsPassword && <div className="space-y-2">
                 <Label htmlFor="del-pass">Your password</Label>
                 <Input id="del-pass" type="password" autoComplete="current-password" {...checks.field('password', password, setPassword)} />
                 <FieldError message={checks.error('password')} />
-              </div>
+              </div>}
+              {!needsPassword && <GoogleConfirm onToken={setGoogleIdToken} />}
               {error && <p className="text-destructive">{error}</p>}
             </div>
           )}
@@ -103,7 +109,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>Keep my account</Button>
             {blockers && !blockers.length && (
-              <Button variant="destructive" onClick={remove} disabled={busy || !password || confirmText.trim().toUpperCase() !== 'DELETE'}>
+              <Button variant="destructive" onClick={remove} disabled={busy || (needsPassword ? !password : !googleIdToken) || confirmText.trim().toUpperCase() !== 'DELETE'}>
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Delete permanently
               </Button>
             )}

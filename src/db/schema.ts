@@ -8,6 +8,9 @@ export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  // False for accounts made with Google/Apple until the person sets a password (Forgot password or Profile):
+  // they can set one, or delete the account, without entering a current password.
+  passwordSet: integer('password_set', { mode: 'boolean' }).notNull().default(true),
   role: text('role', { enum: ['customer', 'vendor', 'delivery_agent', 'provider', 'admin'] }).notNull(),
   displayName: text('display_name'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),

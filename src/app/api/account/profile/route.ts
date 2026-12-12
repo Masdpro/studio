@@ -9,7 +9,8 @@ import { users } from '@/db/schema';
 function read(userId: string) {
   const u = db.select().from(users).where(eq(users.id, userId)).get();
   if (!u) return null;
-  return { name: u.displayName ?? '', email: u.email, phone: u.phone ?? '', phoneVerified: !!u.phoneVerifiedAt, address: u.address ?? '' };
+  // hasPassword false: signed up with Google/Apple and never set one (no current password asked).
+  return { name: u.displayName ?? '', email: u.email, phone: u.phone ?? '', phoneVerified: !!u.phoneVerifiedAt, address: u.address ?? '', hasPassword: u.passwordSet };
 }
 
 export async function GET() {
@@ -19,7 +20,10 @@ export async function GET() {
   return NextResponse.json(p);
 }
 
-/** PATCH { name?, address? } updates details; { currentPassword, newPassword } changes the password. */
+/**
+ * PATCH { name?, address? } updates details; { currentPassword, newPassword } changes the password. An account
+ * made with Google/Apple that has no password yet sets one with just { newPassword }.
+ */
 export async function PATCH(request: Request) {
   const session = await getServerSession(authOptions);
   const id = session?.user?.id;
@@ -39,16 +43,19 @@ export async function PATCH(request: Request) {
   }
   if (body.newPassword !== undefined) {
     const user = db.select().from(users).where(eq(users.id, id)).get();
-    if (!user || !(await bcrypt.compare(String(body.currentPassword ?? ''), user.passwordHash))) {
+    if (!user || (user.passwordSet && !(await bcrypt.compare(String(body.currentPassword ?? ''), user.passwordHash)))) {
       return NextResponse.json({ error: 'Your current password is not right.' }, { status: 400 });
     }
     const np = String(body.newPassword);
     if (np.length < 8 || np.length > 72) return NextResponse.json({ error: 'New password must be 8 to 72 characters.' }, { status: 400 });
     set.passwordHash = await bcrypt.hash(np, 10);
-    // Signs out every device, this one included; the page sends the user to sign in again.
-    set.sessionVersion = (user.sessionVersion ?? 0) + 1;
+    set.passwordSet = true;
+    // Changing a password signs out every device, this one included; the page sends the user to sign in
+    // again. Setting a first password (Google/Apple accounts) keeps everyone signed in.
+    if (user.passwordSet) set.sessionVersion = (user.sessionVersion ?? 0) + 1;
   }
   if (!Object.keys(set).length) return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 });
+  const signedOut = set.sessionVersion !== undefined;
   db.update(users).set(set).where(eq(users.id, id)).run();
-  return NextResponse.json({ ok: true, signedOut: body.newPassword !== undefined, ...read(id) });
+  return NextResponse.json({ ok: true, signedOut, ...read(id) });
 }

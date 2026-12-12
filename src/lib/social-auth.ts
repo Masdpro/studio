@@ -55,7 +55,7 @@ export class SocialError extends Error {
 export type SocialIdentity = { email: string; name: string | null };
 
 /** Checks an ID token and returns the verified email (and name, when the provider gives one). */
-export async function verifySocialToken(provider: SocialProvider, idToken: string, nameHint?: string | null): Promise<SocialIdentity> {
+export async function verifySocialToken(provider: SocialProvider, idToken: string, nameHint?: string | null, opts: { maxAgeSeconds?: number } = {}): Promise<SocialIdentity> {
   if (!idToken || typeof idToken !== 'string') throw new SocialError('Sign-in did not finish. Try again.', 400);
   const audience = provider === 'google' ? googleAudiences() : appleAudiences();
   if (!audience.length) throw new SocialError(`${provider === 'google' ? 'Google' : 'Apple'} sign-in isn’t set up yet.`, 503);
@@ -64,6 +64,7 @@ export async function verifySocialToken(provider: SocialProvider, idToken: strin
     ({ payload } = await jwtVerify(idToken, keys[provider] as never, {
       issuer: provider === 'google' ? ['https://accounts.google.com', 'accounts.google.com'] : 'https://appleid.apple.com',
       audience,
+      ...(opts.maxAgeSeconds ? { maxTokenAge: opts.maxAgeSeconds } : {}),
     }));
   } catch (err) {
     log.warn('Social sign-in token rejected', { area: 'security', provider, err });
@@ -101,6 +102,7 @@ export async function accountForSocial(identity: SocialIdentity): Promise<{ id: 
     createdAt: new Date(),
     emailVerifiedAt: new Date(),
     approvalStatus: 'approved',
+    passwordSet: false,
   }).run();
   return { id, email: identity.email, name: identity.name || identity.email, role: 'customer' as Role, created: true };
 }
@@ -135,4 +137,41 @@ export async function readAppCode(code: string, verifier: string): Promise<{ use
   const expected = createHash('sha256').update(String(verifier)).digest('base64url');
   if (!payload.sub || payload.ch !== expected) throw new SocialError('Sign-in could not be confirmed. Try again.');
   return { userId: payload.sub, created: payload.created === true };
+}
+
+/*
+ * Confirming it's you with Google (before deleting an account that signs in with Google and has no password).
+ * The sign-in must be fresh; the app gets a code bound to its verifier, like sign-in, but the code only says
+ * which email Google confirmed. It never signs anyone in.
+ */
+export const CONFIRM_MAX_AGE_SECONDS = 600;
+const confirmKey = () => new TextEncoder().encode(`app-confirm:${process.env.NEXTAUTH_SECRET ?? ''}`);
+
+export async function makeConfirmCode(email: string, challenge: string): Promise<string> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) throw new SocialError('This link is not valid. Start again from the app.', 400);
+  return new SignJWT({ ch: challenge, email }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt()
+    .setExpirationTime(`${APP_CODE_SECONDS}s`).setAudience('closebuy-app-confirm').sign(confirmKey());
+}
+
+export async function readConfirmCode(code: string, verifier: string): Promise<string> {
+  let payload: JWTPayload;
+  try {
+    ({ payload } = await jwtVerify(code, confirmKey(), { audience: 'closebuy-app-confirm' }));
+  } catch {
+    throw new SocialError('This confirmation has expired. Try again.');
+  }
+  const expected = createHash('sha256').update(String(verifier)).digest('base64url');
+  if (payload.ch !== expected || typeof payload.email !== 'string') throw new SocialError('Could not confirm it’s you. Try again.');
+  return payload.email;
+}
+
+/**
+ * The email a fresh Google/Apple confirmation proves: a Google or Apple ID token (website, iPhone), or a code
+ * from the app's browser confirmation plus its verifier. Null when none was given.
+ */
+export async function confirmedEmail(input: { googleIdToken?: unknown; appleIdToken?: unknown; confirmCode?: unknown; verifier?: unknown }): Promise<string | null> {
+  if (typeof input.googleIdToken === 'string' && input.googleIdToken) return (await verifySocialToken('google', input.googleIdToken, null, { maxAgeSeconds: CONFIRM_MAX_AGE_SECONDS })).email;
+  if (typeof input.appleIdToken === 'string' && input.appleIdToken) return (await verifySocialToken('apple', input.appleIdToken, null, { maxAgeSeconds: CONFIRM_MAX_AGE_SECONDS })).email;
+  if (typeof input.confirmCode === 'string' && input.confirmCode) return readConfirmCode(input.confirmCode, String(input.verifier ?? ''));
+  return null;
 }

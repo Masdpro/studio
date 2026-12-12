@@ -22,7 +22,7 @@ const DETAIL_RULES = { name: rules.personName, address: rules.optional(rules.str
 const PHONE_RULES = { phone: rules.phone };
 const PASSWORD_RULES = { current: (v: string) => (v ? null : 'Enter your current password.'), next: rules.newPassword };
 
-type Profile = { name: string; email: string; phone: string; phoneVerified: boolean; address: string };
+type Profile = { name: string; email: string; phone: string; phoneVerified: boolean; address: string; hasPassword?: boolean };
 
 async function call(url: string, method: string, body: unknown) {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -49,7 +49,9 @@ export default function CustomerProfilePage() {
   const [next, setNext] = useState('');
   const details = useFieldChecks<'name' | 'address'>(DETAIL_RULES);
   const phoneCheck = useFieldChecks<'phone'>(PHONE_RULES);
-  const pw = useFieldChecks<'current' | 'next'>(PASSWORD_RULES);
+  // Google sign-up accounts have no password yet: they set one without a current password.
+  const noPassword = profile?.hasPassword === false;
+  const pw = useFieldChecks<'current' | 'next'>(noPassword ? { current: () => null, next: PASSWORD_RULES.next } : PASSWORD_RULES);
 
   const load = useCallback(() => {
     fetch('/api/account/profile').then((r) => (r.ok ? r.json() : null)).then((p) => p && setProfile(p));
@@ -94,11 +96,17 @@ export default function CustomerProfilePage() {
   }
   async function savePassword() {
     if (!pw.validateAll({ current, next })) return;
-    if (current === next) return toast({ variant: 'destructive', title: 'Choose a different password', description: 'The new password must be different from your current one.' });
+    if (!noPassword && current === next) return toast({ variant: 'destructive', title: 'Choose a different password', description: 'The new password must be different from your current one.' });
     setBusy(true);
     try {
-      await call('/api/account/profile', 'PATCH', { currentPassword: current, newPassword: next });
+      await call('/api/account/profile', 'PATCH', noPassword ? { newPassword: next } : { currentPassword: current, newPassword: next });
       setCurrent(''); setNext('');
+      if (noPassword) {
+        toast({ title: 'Password set', description: 'You can now also sign in with your email and password.' });
+        setMode('view');
+        setProfile((p) => (p ? { ...p, hasPassword: true } : p));
+        return;
+      }
       toast({ title: 'Password changed', description: 'For your security, every device has been signed out. Please sign in with your new password.' });
       await signOut();
       router.push('/auth/login?changed=1');
@@ -189,18 +197,18 @@ export default function CustomerProfilePage() {
 
           {mode === 'password' && (
             <div className="space-y-4 rounded-md border p-4">
-              <div className="space-y-2"><Label htmlFor="pf-cur">Current password</Label><Input id="pf-cur" type="password" autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); pw.changed('current', e.target.value); }} {...pw.bind('current', current)} /><FieldError message={pw.error('current')} /></div>
+              {noPassword ? <p className="text-sm text-muted-foreground">You sign in with Google. Set a password if you’d also like to sign in with your email.</p> : <div className="space-y-2"><Label htmlFor="pf-cur">Current password</Label><Input id="pf-cur" type="password" autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); pw.changed('current', e.target.value); }} {...pw.bind('current', current)} /><FieldError message={pw.error('current')} /></div>}
               <div className="space-y-2"><Label htmlFor="pf-new">New password</Label><Input id="pf-new" type="password" autoComplete="new-password" value={next} onChange={(e) => { setNext(e.target.value); pw.changed('next', e.target.value); }} {...pw.bind('next', next)} placeholder="At least 8 characters" /><FieldError message={pw.error('next')} /></div>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setMode('view')} disabled={busy}>Cancel</Button>
-                <Button onClick={savePassword} disabled={busy || pw.hasErrors}>{spin}Change password</Button>
+                <Button onClick={savePassword} disabled={busy || pw.hasErrors}>{spin}{noPassword ? 'Set password' : 'Change password'}</Button>
               </div>
             </div>
           )}
 
           {mode === 'view' && (
             <div className="mt-2 flex flex-wrap justify-end gap-2">
-              <Button variant="outline" onClick={() => { setCurrent(''); setNext(''); pw.reset(); setMode('password'); }}><KeyRound className="mr-2 h-4 w-4" />Change password</Button>
+              <Button variant="outline" onClick={() => { setCurrent(''); setNext(''); pw.reset(); setMode('password'); }}><KeyRound className="mr-2 h-4 w-4" />{noPassword ? 'Set a password' : 'Change password'}</Button>
               <Button onClick={() => { setName(profile.name); setAddress(profile.address); details.reset(); setMode('details'); }}><Pencil className="mr-2 h-4 w-4" />Edit profile</Button>
             </div>
           )}
