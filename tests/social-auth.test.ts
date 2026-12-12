@@ -4,11 +4,13 @@ import { eq } from 'drizzle-orm';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { db } from '@/db';
 import { users } from '@/db/schema';
-import { accountForSocial, socialConfig, useTestKeys, verifySocialToken } from '@/lib/social-auth';
+import { createHash } from 'node:crypto';
+import { accountForSocial, makeAppCode, socialConfig, useTestKeys, verifySocialToken } from '@/lib/social-auth';
 import { makeUser } from './helpers';
 
 vi.unmock('@/lib/auth');
 const { POST: social } = await import('@/app/api/mobile/social/route');
+const { POST: exchange } = await import('@/app/api/mobile/social/exchange/route');
 
 let sign: (claims: Record<string, unknown>, opts?: { iss?: string; aud?: string }) => Promise<string>;
 let ip = 0;
@@ -76,5 +78,21 @@ describe('social sign-in', () => {
     db.update(users).set({ suspendedAt: new Date() }).where(eq(users.id, id)).run();
     expect((await social(post({ provider: 'google', idToken: await sign({ email, email_verified: true }) }))).status).toBe(403);
     expect(db.select().from(users).where(eq(users.email, 'n@x.com')).get()).toBeUndefined();
+  });
+
+  it('app browser sign-in: a code only works with the verifier it was made for', async () => {
+    const u = await accountForSocial({ email: 'browser@example.com', name: 'Bola' });
+    const verifier = 'v'.repeat(43);
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const code = await makeAppCode(u.id, challenge, true);
+    const ex = (body: unknown) => exchange(new Request('http://test.local/api/mobile/social/exchange', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'fly-client-ip': `10.9.1.${++ip}` } }));
+    expect((await ex({ code, verifier: 'w'.repeat(43) })).status).toBe(401);
+    expect((await ex({ code: 'nope', verifier })).status).toBe(401);
+    const ok = await ex({ code, verifier });
+    expect(ok.status).toBe(200);
+    const d = await ok.json();
+    expect(d).toMatchObject({ created: true, user: { email: 'browser@example.com', role: 'customer' } });
+    expect(d.token).toBeTruthy();
+    await expect(makeAppCode(u.id, 'short', false)).rejects.toThrow();
   });
 });

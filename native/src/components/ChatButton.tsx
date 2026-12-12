@@ -10,7 +10,7 @@ import { tap } from './ui';
 // Screens with the bottom tab bar (the button sits just above it there).
 const WITH_TABS = new Set(['/', '/activity', '/cart', '/account', '/vendor']);
 // Screens where a chat button would get in the way (chats themselves, sign-in, paying).
-const HIDDEN = [/^\/chat/, /^\/messages\//, /^\/sign-in/, /^\/register/, /^\/checkout/, /^\/welcome/, /^\/setup/];
+const HIDDEN = [/^\/chat/, /^\/messages\//, /^\/sign-in/, /^\/register/, /^\/checkout/, /^\/welcome/, /^\/setup/, /^\/get-started/, /^\/auth/];
 
 /**
  * The chat button that floats on every screen: messages and Help & support. It is see-through so it

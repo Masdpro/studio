@@ -11,6 +11,8 @@ type SessionState = {
   signIn: (email: string, password: string) => Promise<User>;
   /** Google / Apple: signs in, or creates a customer account (`created`). */
   signInWithSocial: (provider: 'google' | 'apple', idToken: string, name?: string | null) => Promise<{ user: User; created: boolean }>;
+  /** Finishes a browser sign-in (Google): swaps the code from cbuyapp.com plus the app's verifier for a token. */
+  exchangeCode: (code: string, verifier: string) => Promise<{ user: User; created: boolean }>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   has: (role: Role) => boolean;
@@ -77,6 +79,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return { user: res.user, created: res.created };
   }, [keep]);
 
+  const exchangeCode = useCallback(async (code: string, verifier: string) => {
+    const res = await api<{ token: string; user: User; created: boolean }>('/api/mobile/social/exchange', { body: { code, verifier } });
+    await keep(res);
+    return { user: res.user, created: res.created };
+  }, [keep]);
+
   // Stop this phone's notifications for the account first, while still signed in.
   const signOut = useCallback(async () => {
     await forgetThisPhone();
@@ -84,8 +92,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [clear]);
 
   const value = useMemo<SessionState>(
-    () => ({ ready, user, signIn, signInWithSocial, signOut, refresh, has: (r) => !!user?.roles?.includes(r) }),
-    [ready, user, signIn, signInWithSocial, signOut, refresh]
+    () => ({ ready, user, signIn, signInWithSocial, exchangeCode, signOut, refresh, has: (r) => !!user?.roles?.includes(r) }),
+    [ready, user, signIn, signInWithSocial, exchangeCode, signOut, refresh]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

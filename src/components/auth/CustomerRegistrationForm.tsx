@@ -82,7 +82,7 @@ export function CustomerRegistrationForm() {
             await signIn(pending.email, pending.password);
             // Back to where they started (e.g. adding a business), else the shop.
             const next = searchParams.get('next');
-            router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/shop');
+            router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/get-started');
             router.refresh();
           } catch {
             router.push('/auth/login?verified=1');
@@ -113,7 +113,7 @@ export function CustomerRegistrationForm() {
             label="signup"
             onDone={() => {
               const next = searchParams.get('next');
-              router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/shop');
+              router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/get-started');
               router.refresh();
             }}
           />

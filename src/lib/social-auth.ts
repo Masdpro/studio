@@ -11,10 +11,10 @@
  * - APPLE_CLIENT_IDS: accepted Apple audiences, comma-separated: the app's bundle ID and the website's Services ID.
  * - APPLE_WEB_CLIENT_ID: the Services ID the website's Apple button uses.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { log } from '@/lib/log';
@@ -103,4 +103,36 @@ export async function accountForSocial(identity: SocialIdentity): Promise<{ id: 
     approvalStatus: 'approved',
   }).run();
   return { id, email: identity.email, name: identity.name || identity.email, role: 'customer' as Role, created: true };
+}
+
+/*
+ * Sign-in from the phone app through the browser: the app opens cbuyapp.com/auth/app with a PKCE-style
+ * challenge; the page signs in with Google and sends the browser back to the app (closebuy://auth) with a
+ * short-lived code; the app swaps the code plus its secret verifier for its sign-in token. No Google SDK
+ * in the app, and a code caught by anyone else is useless without the verifier.
+ */
+const APP_CODE_SECONDS = 180;
+const appCodeKey = () => new TextEncoder().encode(`app-code:${process.env.NEXTAUTH_SECRET ?? ''}`);
+export const APP_REDIRECT = 'closebuy://auth';
+/** Holds the app's challenge between /auth/app and Google's post back (SameSite=None: Google posts cross-site). */
+export const APP_STATE_COOKIE = 'cb-app-signin';
+
+/** A code the app can exchange (with its verifier) for a sign-in token. */
+export async function makeAppCode(userId: string, challenge: string, created: boolean): Promise<string> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) throw new SocialError('Sign-in link is not valid. Start again from the app.', 400);
+  return new SignJWT({ ch: challenge, created }).setProtectedHeader({ alg: 'HS256' }).setSubject(userId)
+    .setIssuedAt().setExpirationTime(`${APP_CODE_SECONDS}s`).setAudience('closebuy-app-code').sign(appCodeKey());
+}
+
+/** The user behind a code, if it is fresh and the verifier matches the challenge it was made for. */
+export async function readAppCode(code: string, verifier: string): Promise<{ userId: string; created: boolean }> {
+  let payload: JWTPayload;
+  try {
+    ({ payload } = await jwtVerify(code, appCodeKey(), { audience: 'closebuy-app-code' }));
+  } catch {
+    throw new SocialError('This sign-in has expired. Try again.');
+  }
+  const expected = createHash('sha256').update(String(verifier)).digest('base64url');
+  if (!payload.sub || payload.ch !== expected) throw new SocialError('Sign-in could not be confirmed. Try again.');
+  return { userId: payload.sub, created: payload.created === true };
 }

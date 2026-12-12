@@ -63,7 +63,7 @@ export default function Register() {
 
   const business = kind !== 'customer';
   // A new customer sets their location next; one who came to add a business goes back to that form.
-  const afterSignUp = askedBusiness ? `/register?kind=${askedBusiness}` : '/setup';
+  const afterSignUp = askedBusiness ? `/register?kind=${askedBusiness}` : '/get-started';
   const fieldRules = useMemo(() => rulesFor(kind, !!user), [kind, user]);
   const checks = useFieldChecks<string>(fieldRules);
   /** Value, change and leave handlers plus the message for one entry. */
@@ -152,14 +152,14 @@ export default function Register() {
         </>
       ) : (
         <>
-          <Txt size={13} weight="700" color={c.primary}>Step 1 of 3</Txt>
+          <Txt size={13} weight="700" color={c.primary}>Step 1 of 2</Txt>
           <H1>Create your account</H1>
           <Txt muted style={{ marginBottom: 16, marginTop: 4 }}>
             {askedBusiness
               ? `Everyone on Closebuy starts as a customer. Create your account first, then you’ll add your ${KIND_WORD[askedBusiness]} straight after.`
               : 'Shop from local stores and book trusted pros. You can add a store, deliveries or a service business later from Account.'}
           </Txt>
-          <SocialButtons onError={setError} after={(created) => (askedBusiness ? `/register?kind=${askedBusiness}` : created ? '/setup' : '/')} />
+          <SocialButtons onError={setError} after={(created) => (askedBusiness ? `/register?kind=${askedBusiness}` : created ? '/get-started' : '/')} />
           <OrEmail />
         </>
       )}

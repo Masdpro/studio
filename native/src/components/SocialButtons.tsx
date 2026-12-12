@@ -5,14 +5,11 @@ import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Row, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
+import { finishGoogle, startGoogle } from '@/lib/google-auth';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 
 type Config = { google: string | null; apple: { webClientId: string | null } | null };
-
-// The Google module is native-only (not in the web preview); load it only where it exists.
-const google: typeof import('@react-native-google-signin/google-signin') | null =
-  Platform.OS === 'web' ? null : (() => { try { return require('@react-native-google-signin/google-signin'); } catch { return null; } })();
 
 let configCache: Config | null = null;
 
@@ -34,7 +31,7 @@ function GoogleG() {
  */
 export function SocialButtons({ onError, after }: { onError?: (message: string | null) => void; after?: (created: boolean) => string }) {
   const c = useColors('shop');
-  const { signInWithSocial } = useSession();
+  const { signInWithSocial, exchangeCode } = useSession();
   const [config, setConfig] = useState<Config | null>(configCache);
   const [appleOk, setAppleOk] = useState(false);
   const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
@@ -44,25 +41,21 @@ export function SocialButtons({ onError, after }: { onError?: (message: string |
     if (Platform.OS === 'ios') AppleAuthentication.isAvailableAsync().then(setAppleOk).catch(() => {});
   }, []);
 
-  const done = (created: boolean) => router.replace((after?.(created) ?? (created ? '/setup' : '/')) as never);
+  const done = (created: boolean) => router.replace((after?.(created) ?? (created ? '/get-started' : '/')) as never);
 
+  // Google signs in through the phone's browser on cbuyapp.com (see lib/google-auth).
   const withGoogle = async () => {
-    if (!google || !config?.google) return;
+    if (!config?.google) return;
     onError?.(null);
     setBusy('google');
     try {
-      google.GoogleSignin.configure({ webClientId: config.google });
-      await google.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      // Show the account chooser every time, rather than reusing the last account silently.
-      await google.GoogleSignin.signOut().catch(() => {});
-      const res = await google.GoogleSignin.signIn();
-      if (!google.isSuccessResponse(res)) return; // closed the chooser
-      const idToken = res.data.idToken;
-      if (!idToken) throw new Error('Google did not return a sign-in token. Try again.');
-      const { created } = await signInWithSocial('google', idToken, res.data.user.name);
+      const got = await startGoogle();
+      if (!got) return; // closed the browser
+      const finishing = finishGoogle(got.code, exchangeCode);
+      if (!finishing) return; // the /auth screen already finished it
+      const { created } = await finishing;
       done(created);
     } catch (e: any) {
-      if (google.isErrorWithCode(e) && (e.code === google.statusCodes.SIGN_IN_CANCELLED || e.code === google.statusCodes.IN_PROGRESS)) return;
       onError?.(e?.message || 'Google sign-in did not finish. Try again.');
     } finally {
       setBusy(null);
@@ -88,7 +81,7 @@ export function SocialButtons({ onError, after }: { onError?: (message: string |
     }
   };
 
-  const showGoogle = !!google && !!config?.google && Platform.OS === 'android';
+  const showGoogle = Platform.OS !== 'web' && !!config?.google;
   const showApple = Platform.OS === 'ios' && appleOk && !!config?.apple;
   if (!showGoogle && !showApple) return null;
 
@@ -129,7 +122,7 @@ export function SocialButtons({ onError, after }: { onError?: (message: string |
 /** "or use your email" between the Google/Apple buttons and the email form (hidden when there are no buttons). */
 export function OrEmail() {
   const c = useColors('shop');
-  const shows = (d: Config | null) => !!d && ((Platform.OS === 'android' && !!google && !!d.google) || (Platform.OS === 'ios' && !!d.apple));
+  const shows = (d: Config | null) => !!d && Platform.OS !== 'web' && (!!d.google || (Platform.OS === 'ios' && !!d.apple));
   const [show, setShow] = useState(shows(configCache));
   useEffect(() => {
     api<Config>('/api/auth/social-config').then((d) => { configCache = d; setShow(shows(d)); }).catch(() => {});
@@ -144,3 +137,4 @@ export function OrEmail() {
     </Row>
   );
 }
+

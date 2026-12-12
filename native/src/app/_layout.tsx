@@ -81,7 +81,9 @@ function Navigator() {
           <Stack.Screen key={name} name={name} options={{ title }} />
         ))}
         <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="setup" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="setup" options={{ headerShown: false }} />
+        <Stack.Screen name="get-started" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="auth" options={{ headerShown: false, animation: 'none' }} />
         {['vendor', 'pro', 'agent', 'admin'].map((name) => (
           <Stack.Screen key={name} name={name} options={{ headerShown: false }} />
         ))}

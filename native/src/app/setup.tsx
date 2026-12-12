@@ -11,7 +11,7 @@ import { useColors } from '@/lib/side';
 import { font, radius } from '@/lib/theme';
 
 /**
- * Right after sign-up: where the customer is, so Home shows shops near them and delivery is priced
+ * Set the delivery location (from Home's Get started checklist): where the customer is, so Home shows shops near them and delivery is priced
  * for their address. Use the phone's location or type an address; "Not now" skips it.
  */
 export default function Setup() {
@@ -34,7 +34,7 @@ export default function Setup() {
     return () => { off = true; clearTimeout(t); };
   }, [q]);
 
-  const done = () => router.replace('/');
+  const done = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const useMine = async () => {
     setBusy(true);
@@ -72,7 +72,6 @@ export default function Setup() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: insets.bottom + 16 }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <Txt size={13} weight="700" color={c.primary}>Step 2 of 3</Txt>
       <Txt size={28} weight="800" style={{ letterSpacing: -0.6, marginTop: 6 }}>Where should we deliver?</Txt>
       <Txt muted style={{ marginTop: 8, lineHeight: 21 }}>We’ll show shops and pros close to you first, and price delivery for your address. You can change it any time.</Txt>
 
