@@ -127,6 +127,13 @@
       "when": 1797099407923,
       "tag": "0017_password_set",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797109984782,
+      "tag": "0018_backfill_password_set",
+      "breakpoints": true
     }
   ]
 }

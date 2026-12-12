@@ -106,7 +106,7 @@ export function VendorRegistrationForm() {
         await refresh();
         toast({ title: 'Profile created', description: 'Opening your verification page. The first load can take a few seconds.' });
         setRedirecting(true);
-        router.push('/account/verification');
+        router.push('/vendor/dashboard?welcome=1');
         return;
       }
       const { devCode, emailVerified, addedToExisting } = await signUp(contactEmail, password ?? "", 'vendor', data.businessName, {
@@ -120,10 +120,10 @@ export function VendorRegistrationForm() {
         setRedirecting(true);
         try {
           await signIn(contactEmail, password ?? "");
-          router.push('/account/verification');
+          router.push('/vendor/dashboard?welcome=1');
           router.refresh();
         } catch {
-          router.push('/auth/login?callbackUrl=%2Faccount%2Fverification');
+          router.push('/auth/login?callbackUrl=%2Fvendor%2Fdashboard%3Fwelcome%3D1');
         }
         return;
       }
@@ -152,10 +152,10 @@ export function VendorRegistrationForm() {
         onVerified={async () => {
           try {
             await signIn(pending.email, pending.password);
-            router.push('/account/verification');
+            router.push('/vendor/dashboard?welcome=1');
             router.refresh();
           } catch {
-            router.push('/auth/login?verified=1');
+            router.push('/auth/login?verified=1&callbackUrl=%2Fvendor%2Fdashboard%3Fwelcome%3D1');
           }
         }}
       />

@@ -1,7 +1,7 @@
 import { OrEmail, SocialButtons } from '@/components/SocialButtons';
 import { ShopPinField, type Pin } from '@/components/ShopPinField';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Captcha } from '@/components/Captcha';
 import { Button, Card, Chip, Field, H1, Screen, Txt } from '@/components/ui';
@@ -31,7 +31,7 @@ function rulesFor(kind: Kind, signedIn: boolean): Record<string, Rule> {
   if (!signedIn) out.password = rules.newPassword;
   return out;
 }
-const DASHBOARD: Record<Exclude<Kind, 'customer'>, string> = { vendor: '/vendor', provider: '/pro', delivery_agent: '/agent' };
+const SETUP_TITLE: Record<Exclude<Kind, 'customer'>, string> = { vendor: 'Set up your store', provider: 'Set up your service business', delivery_agent: 'Become a delivery agent' };
 const KIND_WORD: Record<Exclude<Kind, 'customer'>, string> = { vendor: 'store', provider: 'service business', delivery_agent: 'delivery profile' };
 
 const KINDS: { id: Kind; label: string; blurb: string }[] = [
@@ -62,6 +62,11 @@ export default function Register() {
   const [codeLeft, setCodeLeft] = useState(false);
 
   const business = kind !== 'customer';
+  // Already has this business (e.g. came back to the form): carry on with its setup instead.
+  const already = !!user && !!askedBusiness && !!user.roles?.includes(askedBusiness);
+  useEffect(() => {
+    if (already) router.replace(`/business-setup?kind=${askedBusiness}` as never);
+  }, [already, askedBusiness]);
   // A new customer sets their location next; one who came to add a business goes back to that form.
   const afterSignUp = askedBusiness ? `/register?kind=${askedBusiness}` : '/get-started';
   const fieldRules = useMemo(() => rulesFor(kind, !!user), [kind, user]);
@@ -94,7 +99,7 @@ export default function Register() {
         // Already signed in: add the business to this account.
         const path = kind === 'vendor' ? '/api/vendor/profile' : kind === 'provider' ? '/api/provider/profile' : '/api/delivery-agent/profile';
         await api(path, { method: 'POST', body: profileFor(kind, f, user.email, pin) });
-        router.replace(DASHBOARD[kind as Exclude<Kind, 'customer'>]);
+        router.replace(`/business-setup?kind=${kind}` as never);
         return;
       }
       const profile = business ? profileFor(kind, f, email, pin) : undefined;
@@ -145,7 +150,13 @@ export default function Register() {
 
   return (
     <Screen edges={[]}>
-      {user ? (
+      {user && askedBusiness ? (
+        <>
+          <Txt size={13} weight="700" color={c.primary}>Your {KIND_WORD[askedBusiness]}</Txt>
+          <H1>{SETUP_TITLE[askedBusiness]}</H1>
+          <Txt muted style={{ marginBottom: 14, marginTop: 4 }}>First, a few details. Then we’ll take you through the rest of the setup, one step at a time.</Txt>
+        </>
+      ) : user ? (
         <>
           <H1>Add a business</H1>
           <Txt muted style={{ marginBottom: 14 }}>What would you like to do?</Txt>
@@ -163,7 +174,7 @@ export default function Register() {
           <OrEmail />
         </>
       )}
-      {KINDS.filter((k) => user && k.id !== 'customer').map((k) => (
+      {KINDS.filter((k) => user && !askedBusiness && k.id !== 'customer').map((k) => (
         <Card key={k.id} onPress={() => { setKind(k.id); checks.reset(); setError(null); }} style={{ marginBottom: 8, borderColor: kind === k.id ? c.primary : c.border, borderWidth: kind === k.id ? 2 : 1 }}>
           <Txt weight="700">{k.label}</Txt>
           <Txt muted size={13}>{k.blurb}</Txt>
@@ -193,7 +204,7 @@ export default function Register() {
       {!user ? <Field label="Password" {...field('password')} secureTextEntry hint="At least 8 characters" autoComplete="new-password" /> : null}
       {!user ? <Captcha onToken={setCaptcha} onNeeded={setNeedsCaptcha} /> : null}
       {error ? <Txt color={c.danger} style={{ marginBottom: 12 }}>{error}</Txt> : null}
-      <Button title={user ? 'Add business' : 'Create account'} onPress={submit} loading={busy} disabled={needsCaptcha && !captcha && !user} />
+      <Button title={user ? 'Continue' : 'Create account'} onPress={submit} loading={busy} disabled={needsCaptcha && !captcha && !user} />
       <Txt muted size={12} center style={{ marginTop: 14 }}>By continuing you agree to Closebuy’s terms and privacy policy.</Txt>
     </Screen>
   );

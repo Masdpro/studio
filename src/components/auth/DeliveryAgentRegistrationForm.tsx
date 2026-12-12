@@ -90,7 +90,7 @@ export function DeliveryAgentRegistrationForm() {
         await refresh();
         toast({ title: 'Profile created', description: 'Opening your verification page. The first load can take a few seconds.' });
         setRedirecting(true);
-        router.push('/account/verification');
+        router.push('/delivery-agent/dashboard?welcome=1');
         return;
       }
       const { devCode, emailVerified, addedToExisting } = await signUp(email, password ?? "", 'delivery_agent', data.name, {
@@ -104,10 +104,10 @@ export function DeliveryAgentRegistrationForm() {
         setRedirecting(true);
         try {
           await signIn(email, password ?? "");
-          router.push('/account/verification');
+          router.push('/delivery-agent/dashboard?welcome=1');
           router.refresh();
         } catch {
-          router.push('/auth/login?callbackUrl=%2Faccount%2Fverification');
+          router.push('/auth/login?callbackUrl=%2Fdelivery-agent%2Fdashboard%3Fwelcome%3D1');
         }
         return;
       }
@@ -136,10 +136,10 @@ export function DeliveryAgentRegistrationForm() {
         onVerified={async () => {
           try {
             await signIn(pending.email, pending.password);
-            router.push('/account/verification');
+            router.push('/delivery-agent/dashboard?welcome=1');
             router.refresh();
           } catch {
-            router.push('/auth/login?verified=1');
+            router.push('/auth/login?verified=1&callbackUrl=%2Fdelivery-agent%2Fdashboard%3Fwelcome%3D1');
           }
         }}
       />

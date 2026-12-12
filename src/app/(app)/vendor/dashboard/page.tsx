@@ -5,6 +5,8 @@ import { RestockAlert } from '@/components/vendor/RestockAlert';
 import { ShopReviews } from '@/components/reviews/ShopReviews';
 import { VendorAnalytics } from '@/components/vendor/VendorAnalytics';
 import { StoreLinkCard } from '@/components/vendor/StoreLinkCard';
+import { BusinessSetupGuide } from '@/components/business/BusinessSetupGuide';
+import { useWelcome } from '@/hooks/use-welcome';
 import { AccountVerification } from '@/components/account/AccountVerification';
 import { useTradingStatus } from '@/hooks/use-trading-status';
 import { hideWhileScrolling, useScrolling } from '@/components/layout/MobileBottomNav';
@@ -28,6 +30,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 export default function VendorDashboardPage() {
   const { user, role, roles, loading: authLoading } = useAuth();
   const { mayTrade, loaded: tradingLoaded } = useTradingStatus('vendor');
+  const welcome = useWelcome();
   const scrolling = useScrolling();
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [tab, setTab] = useState('profile');
@@ -128,14 +131,6 @@ export default function VendorDashboardPage() {
   }
 
   if (!tradingLoaded) return <div className="container mx-auto py-8 text-center text-muted-foreground">Loading…</div>;
-  if (!mayTrade) {
-    return (
-      <div className="container mx-auto max-w-2xl space-y-6 py-8">
-        <h1 className="text-3xl font-bold text-primary">Vendor Dashboard</h1>
-        <AccountVerification focus="vendor" />
-      </div>
-    );
-  }
 
   return (
     <div className="container mx-auto space-y-5 py-2 md:space-y-8 md:py-8">
@@ -143,6 +138,8 @@ export default function VendorDashboardPage() {
         <h1 className="text-2xl font-bold md:text-3xl">{vendor?.businessName ?? 'Your shop'}</h1>
         <p className="text-sm text-muted-foreground">Your shop dashboard</p>
       </div>
+      <BusinessSetupGuide kind="vendor" welcome={welcome} />
+      {!mayTrade && <AccountVerification focus="vendor" />}
       <RestockAlert />
       {vendor && (vendor.latitude == null || vendor.longitude == null) && (
         <ShopPinReminder onOpen={() => { setTab('profile'); setTimeout(() => document.getElementById('shop-pin')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }} />

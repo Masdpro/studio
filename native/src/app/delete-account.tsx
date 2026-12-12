@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Platform, View } from 'react-native';
 import { confirmGoogle } from '@/lib/google-auth';
+import { GoogleCredential } from '../../modules/google-credential';
 import { Button, Card, Field, Loading, Screen, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useGet } from '@/lib/query';
@@ -20,7 +21,7 @@ export default function DeleteAccount() {
   const q = useGet<{ blockers: string[]; needsPassword?: boolean }>(['delete-blockers'], '/api/account/delete');
   // Accounts made with Google/Apple and no password confirm with Google (or Apple on iPhone) instead.
   const needsPassword = q.data?.needsPassword !== false;
-  const [proof, setProof] = useState<{ confirmCode?: string; verifier?: string; appleIdToken?: string } | null>(null);
+  const [proof, setProof] = useState<{ googleIdToken?: string; confirmCode?: string; verifier?: string; appleIdToken?: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [appleOk, setAppleOk] = useState(false);
   useEffect(() => {
@@ -31,6 +32,14 @@ export default function DeleteAccount() {
     setErr(null);
     setConfirming(true);
     try {
+      if (GoogleCredential) {
+        // Google's own account sheet, inside the app.
+        const cfg = await api<{ google: string | null }>('/api/auth/social-config');
+        if (!cfg.google) throw new Error('Google confirmation isn’t available right now.');
+        const g = await GoogleCredential.signIn(cfg.google);
+        if (g) setProof({ googleIdToken: g.idToken });
+        return;
+      }
       const r = await confirmGoogle();
       if (r) setProof(r);
     } catch (e: any) {

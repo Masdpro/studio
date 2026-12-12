@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { ArrowRight, CalendarCheck, CalendarCog, ExternalLink, Images, Inbox, Loader2, Settings2, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { BusinessSetupGuide } from '@/components/business/BusinessSetupGuide';
+import { useWelcome } from '@/hooks/use-welcome';
 import { AccountVerification } from '@/components/account/AccountVerification';
 import { BookingStatusBadge } from '@/components/services/BookingStatusBadge';
 import { useAuth } from '@/context/AuthContext';
@@ -29,6 +31,7 @@ type Summary = {
 export default function ProviderDashboardPage() {
   const { user, roles, loading } = useAuth();
   const { mayTrade, loaded } = useTradingStatus('provider');
+  const welcome = useWelcome();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,15 +53,6 @@ export default function ProviderDashboardPage() {
         <h1 className="text-2xl font-bold">Offer your services on Closebuy</h1>
         <p className="text-muted-foreground">Register a service business to get booked by customers near you. It&apos;s separate from a product store, and you can use the same login for both.</p>
         <Button asChild><Link href="/auth/register/provider">Register your service business</Link></Button>
-      </div>
-    );
-  }
-  if (!mayTrade) {
-    return (
-      <div className="container mx-auto max-w-2xl space-y-6 py-4">
-        <h1 className="text-2xl font-bold">{summary?.provider.businessName ?? 'Your service business'}</h1>
-        <p className="text-sm text-muted-foreground">Finish verification so customers can find and book you. Once you are approved you can add your services, prices, hours and portfolio.</p>
-        <AccountVerification focus="provider" />
       </div>
     );
   }
@@ -95,6 +89,8 @@ export default function ProviderDashboardPage() {
         </div>
       </div>
 
+      <BusinessSetupGuide kind="provider" welcome={welcome} />
+      {!mayTrade && <AccountVerification focus="provider" />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stat('To answer', summary.requests, Inbox, '/provider/bookings', summary.requests ? 'Answer within 4 hours' : 'All caught up')}
         {stat('Upcoming', summary.upcoming.length, CalendarCheck, '/provider/bookings')}

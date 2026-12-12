@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Row, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { finishGoogle, startGoogle } from '@/lib/google-auth';
+import { GoogleCredential } from '../../modules/google-credential';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 
@@ -49,6 +50,14 @@ export function SocialButtons({ onError, after }: { onError?: (message: string |
     onError?.(null);
     setBusy('google');
     try {
+      if (GoogleCredential) {
+        // Google's own account sheet, inside the app.
+        const g = await GoogleCredential.signIn(config.google);
+        if (!g) return; // closed the sheet
+        const { created } = await signInWithSocial('google', g.idToken, g.name);
+        return done(created);
+      }
+      // Only for an older app build without the in-app sheet.
       const got = await startGoogle();
       if (!got) return; // closed the browser
       const finishing = finishGoogle(got.code, exchangeCode);

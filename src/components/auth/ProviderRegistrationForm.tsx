@@ -58,7 +58,7 @@ export function ProviderRegistrationForm() {
     defaultValues: { businessName: '', category: '', tagline: '', contactEmail: user?.email ?? '', password: '', phone: '', streetAddress: '', area: '', city: 'Lagos', imageUrl: '' },
   });
 
-  const toVerification = () => router.push('/account/verification');
+  const toSetup = () => router.push('/provider/dashboard?welcome=1');
 
   async function onSubmit(data: Values) {
     setError(null);
@@ -74,7 +74,7 @@ export function ProviderRegistrationForm() {
         if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Could not save your business.');
         await refresh();
         toast({ title: 'Service business added', description: 'Next, verify it so customers can book you.' });
-        toVerification();
+        toSetup();
         return;
       }
       const { devCode, emailVerified, addedToExisting } = await signUp(data.contactEmail, password ?? '', 'provider', data.businessName, {
@@ -86,10 +86,10 @@ export function ProviderRegistrationForm() {
         toast({ title: 'Added to your Closebuy account', description: 'Opening your verification page.' });
         try {
           await signIn(data.contactEmail, password ?? '');
-          toVerification();
+          toSetup();
           router.refresh();
         } catch {
-          router.push('/auth/login?callbackUrl=%2Faccount%2Fverification');
+          router.push('/auth/login?callbackUrl=%2Fprovider%2Fdashboard%3Fwelcome%3D1');
         }
         return;
       }
@@ -114,10 +114,10 @@ export function ProviderRegistrationForm() {
         onVerified={async () => {
           try {
             await signIn(pending.email, pending.password);
-            toVerification();
+            toSetup();
             router.refresh();
           } catch {
-            router.push('/auth/login?verified=1');
+            router.push('/auth/login?verified=1&callbackUrl=%2Fprovider%2Fdashboard%3Fwelcome%3D1');
           }
         }}
       />

@@ -1,6 +1,8 @@
 
 // src/app/(app)/delivery-agent/dashboard/page.tsx
 'use client';
+import { BusinessSetupGuide } from '@/components/business/BusinessSetupGuide';
+import { useWelcome } from '@/hooks/use-welcome';
 import { AccountVerification } from '@/components/account/AccountVerification';
 import { useTradingStatus } from '@/hooks/use-trading-status';
 
@@ -22,6 +24,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 export default function DeliveryAgentDashboardPage() {
   const { user, role, roles, loading: authLoading } = useAuth();
   const { mayTrade, loaded: tradingLoaded } = useTradingStatus('delivery_agent');
+  const welcome = useWelcome();
   const [agent, setAgent] = useState<DeliveryAgent | null>(null);
   // Store all orders and derive subsections from it
   const [allOrders, setAllOrders] = useState<Order[]>([]);
@@ -135,14 +138,6 @@ export default function DeliveryAgentDashboardPage() {
   }
 
   if (!tradingLoaded) return <div className="container mx-auto py-8 text-center text-muted-foreground">Loading…</div>;
-  if (!mayTrade) {
-    return (
-      <div className="container mx-auto max-w-2xl space-y-6 py-8">
-        <h1 className="text-3xl font-bold text-primary">Delivery Agent Dashboard</h1>
-        <AccountVerification focus="delivery_agent" />
-      </div>
-    );
-  }
 
   if (!user || !roles.includes('delivery_agent')) {
     return (
@@ -182,6 +177,8 @@ export default function DeliveryAgentDashboardPage() {
         <InfoTip>Your deliveries and earnings.</InfoTip></h1>
         <RiderScore />
       </div>
+      <BusinessSetupGuide kind="delivery_agent" welcome={welcome} />
+      {!mayTrade && <AccountVerification focus="delivery_agent" />}
 
       <div className="grid gap-5 md:grid-cols-2 md:gap-8">
         <Card>
