@@ -1,6 +1,6 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { bankAccounts, orders, products, serviceSettings, services, vendors } from '@/db/schema';
+import { bankAccounts, products, serviceSettings, services, vendors } from '@/db/schema';
 import { getVerificationState, type TradingRole } from '@/lib/verification';
 
 /**
@@ -60,8 +60,7 @@ export function businessSetup(userId: string, kind: TradingRole): BusinessSetup 
       bank,
     ];
   } else {
-    const delivered = !!db.select({ id: orders.id }).from(orders).where(and(eq(orders.deliveryAgentId, userId), isNotNull(orders.deliveryAgentId))).get();
-    steps = [verify, approval, bank, { id: 'first_delivery', label: 'Take your first delivery', detail: 'Open Available and tap Take this delivery', done: delivered }];
+    steps = [verify, approval, bank];
   }
   const done = steps.filter((s) => s.done).length;
   return { kind, ...TITLES[kind], steps, done, complete: done === steps.length };

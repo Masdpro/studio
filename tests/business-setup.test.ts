@@ -41,9 +41,9 @@ describe('business setup steps', () => {
     expect(step(s, 'bank').done).toBe(true);
   });
 
-  it('a delivery agent ends with their first delivery', () => {
+  it('a delivery agent: verification, approval and bank', () => {
     const s = businessSetup(makeAgent('pending'), 'delivery_agent');
-    expect(ids(s)).toEqual(['verify', 'approval', 'bank', 'first_delivery']);
+    expect(ids(s)).toEqual(['verify', 'approval', 'bank']);
   });
 
   it('the API answers only for a business the person has', async () => {

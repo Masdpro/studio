@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { trustedDevices, users } from '@/db/schema';
-import { accountHasPin, pinProblem, PIN_TRIES, setPin, signInWithPin, trustDevice } from '@/lib/services/device-pin';
+import { accountHasPin, checkAccountPin, pinProblem, PIN_TRIES, setPin, signInWithPin, trustDevice } from '@/lib/services/device-pin';
 import { POST as setPinApi } from '@/app/api/mobile/pin/route';
 import { POST as statusApi } from '@/app/api/mobile/pin/status/route';
 import { jsonRequest, makeUser, signInAs } from './helpers';
@@ -60,5 +60,26 @@ describe('account PIN', () => {
     await setPin(id, '6284', key('f'));
     db.update(users).set({ suspendedAt: new Date() }).where(eq(users.id, id)).run();
     await expect(signInWithPin(emailOf(id), key('f'), '6284')).rejects.toMatchObject({ code: 'SUSPENDED' });
+  });
+});
+
+describe('changing the PIN', () => {
+  it('checks the current PIN first', async () => {
+    const { POST: check } = await import('@/app/api/mobile/pin/check/route');
+    const id = makeUser();
+    await setPin(id, '4071');
+    signInAs(id);
+    expect((await check(jsonRequest('POST', { pin: '9999' }))).status).toBe(400);
+    expect((await check(jsonRequest('POST', { pin: '4071' }))).status).toBe(200);
+  });
+
+  it('needs the current PIN to set a new one', async () => {
+    const id = makeUser();
+    await setPin(id, '4071');
+    signInAs(id);
+    expect((await setPinApi(jsonRequest('POST', { deviceKey: key('c'), pin: '5820' }))).status).toBe(400);
+    expect((await setPinApi(jsonRequest('POST', { deviceKey: key('c'), pin: '5820', currentPin: '1111' }))).status).toBe(400);
+    expect((await setPinApi(jsonRequest('POST', { deviceKey: key('c'), pin: '5820', currentPin: '4071' }))).status).toBe(200);
+    expect(await checkAccountPin(id, '5820')).toBe(true);
   });
 });

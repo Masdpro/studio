@@ -64,6 +64,12 @@ export async function setPin(userId: string, pin: unknown, deviceKey?: unknown) 
   if (deviceKey !== undefined) trustDevice(userId, deviceKey);
 }
 
+/** Whether `pin` is the account's current PIN (used before changing it). */
+export async function checkAccountPin(userId: string, pin: unknown): Promise<boolean> {
+  const row = db.select().from(accountPins).where(eq(accountPins.userId, userId)).get();
+  return !!row && typeof pin === 'string' && (await bcrypt.compare(pin, row.pinHash));
+}
+
 export function removePin(userId: string) {
   db.delete(accountPins).where(eq(accountPins.userId, userId)).run();
 }

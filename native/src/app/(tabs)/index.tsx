@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Bell, CalendarDays, ChevronDown, Clock, MapPin, ShoppingBag, Sparkles, Store as StoreIcon, UserRound } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductCard, ServiceCard, StoreCard, useGridWidth, useQuickAdd } from '@/components/cards';
@@ -350,6 +350,15 @@ const HOME_TOUR: TourStep[] = [
 export default function Home() {
   const { side, setSide, c } = useSide();
   const tour = useQuickTour();
+  const { pinPrompt, locked } = useSession();
+  // The tour is a full-screen overlay, so it only shows while Home itself is on screen: never on top of the
+  // PIN set-up, Change PIN or the app lock (or any other screen opened over Home).
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
+  const showTour = tour.open && side === 'shop' && focused && !pinPrompt && !locked;
   // The tour walks through the Shop side first.
   useEffect(() => {
     if (tour.open && side !== 'shop') setSide('shop');
@@ -359,7 +368,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {side === 'shop' ? <ShopHome /> : <BookHome />}
-      <SpotlightTour visible={tour.open && side === 'shop'} steps={HOME_TOUR} onClose={tour.close} doneLabel="Start shopping" />
+      <SpotlightTour visible={showTour} steps={HOME_TOUR} onClose={tour.close} doneLabel="Start shopping" />
     </View>
   );
 }

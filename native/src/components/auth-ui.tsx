@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ArrowLeft, Bike, CalendarCheck, Delete, Eye, EyeOff, ShoppingBag, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Txt } from '@/components/ui';
@@ -197,16 +197,23 @@ export function PinPad({ onDigit, onDelete, left, disabled, compact }: { onDigit
 }
 
 /** The soft warm wash at the top of the PIN screens. */
+/**
+ * The soft peach wash at the top of the PIN screens. Put it straight inside the screen's outer view, the one
+ * with no side padding: an absolute child of a padded view stops short of the right edge on Android.
+ */
 export function WarmWash() {
+  const { width } = useWindowDimensions();
   return (
-    <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 320 }} width="100%" height={320}>
-      <Defs>
-        <LinearGradient id="w" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#ffe9de" />
-          <Stop offset="1" stopColor="#ffffff" />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height={320} fill="url(#w)" />
-    </Svg>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height: 320 }}>
+      <Svg width={width} height={320}>
+        <Defs>
+          <LinearGradient id="w" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#ffe9de" />
+            <Stop offset="1" stopColor="#ffffff" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width={width} height={320} fill="url(#w)" />
+      </Svg>
+    </View>
   );
 }

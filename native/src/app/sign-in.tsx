@@ -2,20 +2,20 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { A, AuthButton, AuthInput, AuthPage, AuthTitle, Avatar } from '@/components/auth-ui';
+import { A, AuthButton, AuthInput, AuthPage, AuthTitle } from '@/components/auth-ui';
 import { GoogleG, SocialIcons, useSocialSignIn } from '@/components/SocialButtons';
 import { Txt } from '@/components/ui';
 import { api, API_URL } from '@/lib/api';
-import { initials, knownAccounts, type KnownAccount } from '@/lib/known-accounts';
+import { knownAccounts, type KnownAccount } from '@/lib/known-accounts';
 import { useSession } from '@/lib/session';
 import { rules } from '@/lib/field-rules';
 
 type Found = { exists: false } | { exists: true; hasPassword: boolean };
 
 /**
- * Email-first sign-in, as Google, Microsoft and most big apps do it: the email, then — once we know an
- * account uses it — the password (or "Continue with Google" for an account with no password). Google and
- * Apple sit underneath as logo buttons. Opened with ?email= (an account on this phone) it starts at the password.
+ * Email-first sign-in on one screen: type the email and tap Continue; once we know an account uses it, the
+ * password box opens right below the email (or "Continue with Google" for an account with no password).
+ * Google and Apple sit underneath as logo buttons. Opened with ?email= it fills the email and opens the password.
  */
 export default function SignIn() {
   const { signIn } = useSession();
@@ -66,23 +66,19 @@ export default function SignIn() {
     }
   };
 
-  const changeEmail = () => {
-    setFound(null);
-    setPassword('');
-    setError(null);
-    setKnown(null);
-  };
   const forgot = () => WebBrowser.openBrowserAsync(`${API_URL}/auth/forgot-password`);
   const clean = email.trim().toLowerCase();
-
-  // The confirmed email, with a way back to change it.
-  const chip = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Change email" onPress={changeEmail} style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 10, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: A.line, marginTop: -12, marginBottom: 22 }}>
-      <Avatar text={initials({ name: known?.name ?? '', email: clean })} size={28} />
-      <Txt size={14} weight="600" color={A.text} numberOfLines={1} style={{ maxWidth: 220 }}>{clean}</Txt>
-      <Txt size={14} weight="700" color={A.coralDeep}>Change</Txt>
-    </Pressable>
-  );
+  // Editing the email starts over: the password box (or the Google / new-account note) goes away.
+  const editEmail = (v: string) => {
+    setEmail(v);
+    setError(null);
+    if (found) {
+      setFound(null);
+      setPassword('');
+      setKnown(null);
+    }
+  };
+  const withPassword = !!found && found.exists && found.hasPassword;
 
   const newHere = (
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
@@ -93,23 +89,17 @@ export default function SignIn() {
     </View>
   );
 
-  let body;
+  // One screen: the email box stays put and the next step opens right underneath it.
+  let next;
   if (!found) {
-    body = (
-      <>
-        <AuthTitle title="What’s your email?" sub="Sign in or we’ll help you create an account." />
-        <AuthInput placeholder="Email address" value={email} onChangeText={(v) => { setEmail(v); setError(null); }} error={error} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType="next" onSubmitEditing={lookUp} />
-        <View style={{ marginTop: 8 }}>
-          <AuthButton title="Continue" onPress={lookUp} loading={busy} disabled={!email.trim()} />
-        </View>
-        <SocialIcons onError={setError} label="or" />
-      </>
+    next = (
+      <View style={{ marginTop: 8 }}>
+        <AuthButton title="Continue" onPress={lookUp} loading={busy} disabled={!email.trim()} />
+      </View>
     );
-  } else if (found.exists && found.hasPassword) {
-    body = (
+  } else if (withPassword) {
+    next = (
       <>
-        <AuthTitle title={known?.name ? `Welcome back, ${known.name.split(' ')[0]}` : 'Enter your password'} />
-        {chip}
         <AuthInput placeholder="Password" value={password} onChangeText={(v) => { setPassword(v); setError(null); }} error={error} secureTextEntry autoFocus autoComplete="password" textContentType="password" returnKeyType="go" onSubmitEditing={submit} />
         <Pressable accessibilityRole="button" onPress={forgot} style={{ alignSelf: 'flex-end', paddingVertical: 6, marginBottom: 14 }}>
           <Txt size={14} weight="700" color={A.coralDeep}>Forgot password?</Txt>
@@ -118,10 +108,9 @@ export default function SignIn() {
       </>
     );
   } else if (found.exists) {
-    body = (
+    next = (
       <>
-        <AuthTitle title="Continue with Google" sub="This account was created with Google, so it signs in with Google." />
-        {chip}
+        <Txt size={14} color={A.muted} style={{ marginBottom: 12, lineHeight: 20 }}>This account was created with Google, so it signs in with Google.</Txt>
         {error ? <Txt size={14} color={A.danger} style={{ marginBottom: 12 }}>{error}</Txt> : null}
         {social.showGoogle ? <AuthButton kind="outline" title="Continue with Google" icon={<GoogleG size={20} />} onPress={social.withGoogle} loading={social.busy === 'google'} /> : null}
         <Pressable accessibilityRole="button" onPress={forgot} style={{ paddingVertical: 16 }}>
@@ -130,14 +119,22 @@ export default function SignIn() {
       </>
     );
   } else {
-    body = (
+    next = (
       <>
-        <AuthTitle title="Let’s create your account" sub="No Closebuy account uses this email yet." />
-        {chip}
+        <Txt size={14} color={A.muted} style={{ marginBottom: 12, lineHeight: 20 }}>No Closebuy account uses this email yet.</Txt>
         <AuthButton title="Create an account" onPress={() => router.replace({ pathname: '/register', params: { email: clean } })} />
       </>
     );
   }
+
+  const body = (
+    <>
+      <AuthTitle title={known?.name ? `Welcome back, ${known.name.split(' ')[0]}` : 'Sign in'} sub="Enter your email to continue." />
+      <AuthInput placeholder="Email address" value={email} onChangeText={editEmail} error={found ? null : error} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus={!given} returnKeyType="next" onSubmitEditing={lookUp} />
+      {next}
+      {withPassword || !found ? <SocialIcons onError={setError} label="or" /> : null}
+    </>
+  );
 
   return (
     <AuthPage footer={newHere}>

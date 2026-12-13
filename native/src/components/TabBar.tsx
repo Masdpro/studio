@@ -1,10 +1,11 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { router } from 'expo-router';
-import { House, Receipt, ShoppingCart, User } from 'lucide-react-native';
+import { House, Receipt, ShoppingCart, User, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '@/lib/cart';
+import { useFirstCart } from '@/lib/first-cart';
 import { useSide } from '@/lib/side';
 import { font } from '@/lib/theme';
 import { TourTarget } from './Spotlight';
@@ -15,6 +16,9 @@ type Item = { key: string; label: string; icon: (color: string) => ReactNode; ba
 /** The floating, rounded tab bar itself (cream on the Shop side, frosted navy on the Book side). */
 function TabBarView({ items, bottom }: { items: Item[]; bottom: number }) {
   const { c, side } = useSide();
+  const first = useFirstCart();
+  const cartAt = items.findIndex((it) => it.key === 'cart');
+  const showTip = first.state === 'celebrate' && cartAt >= 0;
   const shop = side === 'shop';
   const bg = shop ? 'rgba(251,251,239,0.82)' : 'rgba(27,30,39,0.94)';
   const active = shop ? c.primary : c.text;
@@ -54,6 +58,25 @@ function TabBarView({ items, bottom }: { items: Item[]; bottom: number }) {
           );
         })}
       </View>
+      {showTip ? (
+        // "Your first item is in the cart": a small tip pointing at the Cart tab.
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(bottom, 12) + 4 + 68 + 10, flexDirection: 'row' }}>
+          <View style={{ flex: cartAt + 0.5 }} />
+          <View style={{ width: 0, alignItems: 'center' }}>
+            <View style={{ width: 236, backgroundColor: '#16120f', borderRadius: 16, paddingVertical: 12, paddingLeft: 14, paddingRight: 34, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 10, transform: [{ translateX: cartAt >= items.length - 1 ? -70 : cartAt === 0 ? 70 : 0 }] }}>
+              <Pressable accessibilityRole="button" onPress={() => { first.finish(); router.navigate('/cart'); }}>
+                <Text style={{ color: '#fff', fontSize: 14, ...font('800') }}>Your first item is in the cart</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12.5, marginTop: 2, ...font('500') }}>Check out when you’re ready. Tap to view.</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close tip" hitSlop={10} onPress={first.finish} style={{ position: 'absolute', top: 10, right: 10 }}>
+                <X size={16} color="rgba(255,255,255,0.8)" />
+              </Pressable>
+            </View>
+            <View style={{ width: 14, height: 14, backgroundColor: '#16120f', transform: [{ rotate: '45deg' }], marginTop: -7 }} />
+          </View>
+          <View style={{ flex: items.length - cartAt - 0.5 }} />
+        </View>
+      ) : null}
     </View>
   );
 }

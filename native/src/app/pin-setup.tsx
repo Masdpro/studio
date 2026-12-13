@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Fingerprint, ScanFace, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
@@ -8,7 +8,7 @@ import { biometricInfo, biometricsOn, enableBiometrics } from '@/lib/biometrics'
 import { Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { deviceKey } from '@/lib/device-key';
-import { setAccountPin } from '@/lib/known-accounts';
+import { knownAccounts, setAccountPin } from '@/lib/known-accounts';
 import { useSession } from '@/lib/session';
 
 /** Matches the server's rule: 4 digits that nobody would guess first. */
@@ -17,11 +17,17 @@ function weak(pin: string) {
 }
 
 /**
- * Create (or change) the 4-digit PIN for signing in on this phone: type it, type it again, done.
- * Shown once after a full sign-in on a phone without a PIN, and from Account → Sign-in PIN.
+ * Create or change the 4-digit PIN for signing in on this phone.
+ * - No PIN yet (shown once after a full sign-in, or Account → Create sign-in PIN): type it, type it again, done.
+ * - Already has one (Account → Change PIN): enter the current PIN first, then the new one twice.
+ * - mode=bio (turning on fingerprint / Face ID): enter the current PIN once and that's it.
  */
 export default function PinSetup() {
-  const { user, clearPinPrompt } = useSession();
+  const { user, clearPinPrompt, signOut } = useSession();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  // null while we look; then whether the account already has a PIN (so we ask for it first).
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
+  const [current, setCurrent] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const compact = useWindowDimensions().height < 760;
   const [first, setFirst] = useState<string | null>(null);
@@ -33,12 +39,27 @@ export default function PinSetup() {
   const [bio, setBio] = useState<{ pin: string; label: string } | null>(null);
 
   useEffect(() => () => clearPinPrompt(), [clearPinPrompt]);
+  useEffect(() => {
+    if (!user) return setHasPin(false);
+    let live = true;
+    knownAccounts().then((all) => {
+      const known = !!all.find((a) => a.email === user.email.toLowerCase())?.hasPin;
+      if (live) setHasPin(known);
+    });
+    // The server has the final say (the PIN may have been set on another phone or the website).
+    deviceKey()
+      .then((k) => api<{ hasPin: boolean }>('/api/mobile/pin/status', { body: { deviceKey: k } }))
+      .then(({ hasPin: h }) => { if (live) setHasPin(h); void setAccountPin(user.email, h); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [user]);
+  const askCurrent = !!hasPin && current === null;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const save = async (p: string) => {
     setBusy(true);
     try {
-      await api('/api/mobile/pin', { body: { deviceKey: await deviceKey(), pin: p } });
+      await api('/api/mobile/pin', { body: { deviceKey: await deviceKey(), pin: p, ...(current ? { currentPin: current } : {}) } });
       if (user) await setAccountPin(user.email, true);
       setDone(true);
       // A changed PIN: keep fingerprint / Face ID working with the new one.
@@ -58,14 +79,45 @@ export default function PinSetup() {
     }
   };
 
+  const checkCurrent = async (p: string) => {
+    setBusy(true);
+    try {
+      await api('/api/mobile/pin/check', { body: { pin: p } });
+      if (mode === 'bio' && user) {
+        await enableBiometrics(user.email, p);
+        setDone(true);
+        return void setTimeout(close, 700);
+      }
+      setCurrent(p);
+      setPin('');
+    } catch (e: any) {
+      setError(e.message);
+      setPin('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forgotPin = async () => {
+    const email = user?.email;
+    await signOut();
+    router.replace({ pathname: '/sign-in', params: email ? { email, forgot: 'pin' } : {} });
+  };
+
   const type = (d: string) => {
-    if (busy || done) return;
+    if (busy || done || hasPin === null) return;
     setError(null);
     const next = (pin + d).slice(0, 4);
     setPin(next);
     if (next.length < 4) return;
     setTimeout(() => {
+      if (askCurrent) return void checkCurrent(next);
       if (!first) {
+        if (next === current) {
+          setError('That’s your current PIN. Pick a new one.');
+          setPin('');
+          return;
+        }
         if (weak(next)) {
           setError('That PIN is too easy to guess. Try another.');
           setPin('');
@@ -80,6 +132,18 @@ export default function PinSetup() {
       } else void save(next);
     }, 120);
   };
+
+  const changing = !!hasPin;
+  const title = done
+    ? mode === 'bio' && changing ? 'All set' : changing ? 'PIN changed' : 'PIN set'
+    : askCurrent ? 'Enter your current PIN'
+    : first ? (changing ? 'Confirm your new PIN' : 'Confirm your PIN')
+    : changing ? 'Create a new PIN' : 'Create a 4-digit PIN';
+  const subtitle = done
+    ? mode === 'bio' && changing ? 'You can now sign in with your fingerprint or face.' : 'Next time, just enter your PIN.'
+    : askCurrent ? (mode === 'bio' ? 'We need it to turn this on.' : 'To keep your account safe.')
+    : first ? 'Enter the same 4 digits again.'
+    : changing ? 'Pick 4 digits you haven’t used before.' : 'Use it to sign in quickly on this phone.';
 
   if (bio) {
     const Icon = /face/i.test(bio.label) ? ScanFace : Fingerprint;
@@ -102,13 +166,14 @@ export default function PinSetup() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: A.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, paddingHorizontal: 24 }}>
+    <View style={{ flex: 1, backgroundColor: A.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
       <WarmWash />
+      <View style={{ flex: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, paddingHorizontal: 24 }}>
       <View style={{ alignItems: 'flex-end', height: 40 }}>
         {done ? null : (
           <Pressable accessibilityRole="button" hitSlop={10} onPress={close} style={{ padding: 8 }}>
-            <Txt size={15} weight="700" color={A.muted}>Not now</Txt>
+            <Txt size={15} weight="700" color={A.muted}>{hasPin ? 'Cancel' : 'Not now'}</Txt>
           </Pressable>
         )}
       </View>
@@ -117,15 +182,22 @@ export default function PinSetup() {
           <ShieldCheck size={30} color={done ? '#2f9e5b' : A.coralDeep} />
         </View>
         <Txt size={26} weight="800" color={A.text} center style={{ marginTop: 16, letterSpacing: -0.4 }}>
-          {done ? 'PIN set' : first ? 'Confirm your PIN' : 'Create a 4-digit PIN'}
+          {title}
         </Txt>
         <Txt size={15} color={A.muted} center style={{ marginTop: 8, marginBottom: 24, lineHeight: 21, maxWidth: 300 }}>
-          {done ? 'Next time, just enter your PIN.' : first ? 'Enter the same 4 digits again.' : 'Use it to sign in quickly on this phone.'}
+          {subtitle}
         </Txt>
         <PinBoxes length={done ? 4 : pin.length} error={!!error} compact={compact} />
-        <Txt size={14} color={A.danger} center style={{ minHeight: 22, marginTop: 6 }}>{error ?? ''}</Txt>
+        <View style={{ minHeight: 44, justifyContent: 'center' }}>
+          {error ? <Txt size={14} color={A.danger} center>{error}</Txt> : askCurrent && !done ? (
+            <Pressable accessibilityRole="button" onPress={() => void forgotPin()} style={{ alignSelf: 'center', paddingVertical: 8 }}>
+              <Txt size={14} weight="700" color={A.coralDeep}>Forgot your PIN?</Txt>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-      <PinPad compact={compact} onDigit={type} onDelete={() => setPin((p) => p.slice(0, -1))} disabled={busy || done} />
+      <PinPad compact={compact} onDigit={type} onDelete={() => setPin((p) => p.slice(0, -1))} disabled={busy || done || hasPin === null} />
+      </View>
     </View>
   );
 }

@@ -128,8 +128,9 @@ export function AccountUnlock({ account, onChange, onDone, onSignOut }: { accoun
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: A.bg, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 4, paddingHorizontal: 24 }}>
+    <View style={{ flex: 1, backgroundColor: A.bg }}>
       <WarmWash />
+      <View style={{ flex: 1, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 4, paddingHorizontal: 24 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Logo />
         <Pressable accessibilityRole="button" accessibilityLabel="Help" hitSlop={8} onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/contact`)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(22,18,15,0.05)', alignItems: 'center', justifyContent: 'center' }}>
@@ -188,6 +189,7 @@ export function AccountUnlock({ account, onChange, onDone, onSignOut }: { accoun
           {footer}
         </>
       )}
+      </View>
     </View>
   );
 }

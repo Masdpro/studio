@@ -13,6 +13,7 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { Card, Screen, Txt } from '@/components/ui';
 import { API_URL } from '@/lib/api';
 import { useGet } from '@/lib/query';
+import { knownAccounts } from '@/lib/known-accounts';
 import { useSession } from '@/lib/session';
 import { useSide } from '@/lib/side';
 import { naira } from '@/lib/theme';
@@ -28,8 +29,10 @@ export default function Account() {
   const { user, has, signOut } = useSession();
   const [bio, setBio] = useState<string | null>(null);
   const [bioOn, setBioOn] = useState(false);
+  const [hasPin, setHasPin] = useState(false);
   useFocusEffect(useCallback(() => {
     if (!user) return;
+    knownAccounts().then((all) => setHasPin(!!all.find((a) => a.email === user.email.toLowerCase())?.hasPin));
     biometricInfo().then((b) => setBio(b.available ? b.label.replace(/^./, (x) => x.toUpperCase()) : null));
     biometricsOn(user.email).then(setBioOn);
   }, [user]));
@@ -41,7 +44,7 @@ export default function Account() {
   const go = (path: string) => () => router.push(path as never);
   // Fingerprint / Face ID: turning it on goes through the PIN screen (it needs the PIN to save it).
   const toggleBio = () => {
-    if (!bioOn) return router.push('/pin-setup');
+    if (!bioOn) return router.push({ pathname: '/pin-setup', params: { mode: 'bio' } });
     Alert.alert(`Turn off ${bio} sign-in?`, 'You’ll sign in with your PIN instead.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Turn off', style: 'destructive', onPress: () => void disableBiometrics(user.email).then(() => setBioOn(false)) },
@@ -143,7 +146,7 @@ export default function Account() {
   groups.push({
     label: 'Sign-in',
     items: [
-      { icon: KeyRound, label: 'Sign-in PIN', onPress: go('/pin-setup') },
+      { icon: KeyRound, label: hasPin ? 'Change PIN' : 'Create sign-in PIN', onPress: go('/pin-setup') },
       ...(bio ? [{ icon: Fingerprint, label: bioOn ? `${bio} sign-in: on` : `Use ${bio} to sign in`, onPress: toggleBio }] : []),
     ],
   });
