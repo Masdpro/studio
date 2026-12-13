@@ -96,9 +96,11 @@ export function metricsFromLandmarks(lm: Point[], shapes?: Blendshapes): FaceMet
   const height = chin.y - top.y;
   if (width <= 0.01 || height <= 0.01) return null;
 
-  // Mouth: prefer the model's own "jaw open" score; fall back to the lip gap.
+  // Mouth: the model's "jaw open" score or the gap between the lips, whichever shows more. The jaw score
+  // alone stays low for many people on phone front cameras even with the mouth wide open, so the lip gap
+  // (about 0.1 of the face height when open wide) backs it up.
   const lipGap = (lm[LOWER_LIP].y - lm[UPPER_LIP].y) / height;
-  const mouth = shapes?.jawOpen ?? clamp01(lipGap / 0.25);
+  const mouth = Math.max(shapes?.jawOpen ?? 0, clamp01(lipGap / 0.15));
 
   // Eyes: prefer the model's blink scores; fall back to how tall the eye opening is.
   let blink: number;
@@ -148,7 +150,9 @@ export type StepUpdate = {
 // Thresholds, measured from the person's own straight-on pose so faces of any shape work.
 export const TURN_DELTA = 0.15;
 export const NOD_DELTA = 0.06;
-export const MOUTH_OPEN = 0.45;
+export const MOUTH_OPEN = 0.3;
+/** How much more open than the person's straight-on pose the mouth must be. */
+export const MOUTH_DELTA = 0.2;
 export const BLINK_CLOSED = 0.5;
 export const BLINK_OPEN = 0.3;
 const HOLD_MS = 250;
@@ -182,8 +186,12 @@ export function createStepDetector(step: LivenessStep, baseline: FaceMetrics) {
         if (wanted < -TURN_DELTA) return { done: false, hint: step === 'turn_left' ? 'Other way: turn to your left' : 'Other way: turn to your right' };
         return hold(wanted > TURN_DELTA, t);
       }
-      case 'open_mouth':
-        return hold(m.mouth > MOUTH_OPEN, t);
+      case 'open_mouth': {
+        const open = m.mouth > MOUTH_OPEN && m.mouth - baseline.mouth > MOUTH_DELTA;
+        const u = hold(open, t);
+        if (!open && m.mouth > MOUTH_OPEN / 2) u.hint = 'Open a little wider';
+        return u;
+      }
       case 'nod': {
         const d = Math.abs(m.pitch - baseline.pitch);
         if (phase === 0) {

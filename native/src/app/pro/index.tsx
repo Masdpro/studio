@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { BarChart3, CalendarCheck, ChevronRight, Clock, MessageSquare, Scissors, Store, Wallet } from 'lucide-react-native';
+import { BarChart3, CalendarCheck, ChevronRight, Clock, Scissors, Store, Wallet } from 'lucide-react-native';
 import { QuickTour, TourButton, useQuickTour } from '@/components/QuickTour';
 import { BusinessSetupCard } from '@/components/BusinessSetupCard';
 import { ApprovalBanner, Stat } from '@/components/Stat';
@@ -62,7 +62,6 @@ export default function ProHome() {
             <ListItem icon={icon(Clock)} title="Opening hours and days off" onPress={() => router.push('/pro/hours')} right={chev} />
             <ListItem icon={icon(Store)} title="Business details" onPress={() => router.push('/pro/profile')} right={chev} />
             <ListItem icon={icon(BarChart3)} title="Earnings" detail="Per day and per service" onPress={() => router.push('/pro/earnings')} right={chev} />
-            <ListItem icon={icon(MessageSquare)} title="Messages" detail="Questions from customers" onPress={() => router.push('/messages')} right={chev} />
             <ListItem icon={icon(Wallet)} title="Withdrawals" onPress={() => router.push('/withdraw')} right={chev} />
           </Card>
         </>

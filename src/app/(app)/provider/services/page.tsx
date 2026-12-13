@@ -15,7 +15,8 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { useRequireTrading } from '@/hooks/use-trading-status';
+import { useRouter } from 'next/navigation';
+import { useTradingStatus } from '@/hooks/use-trading-status';
 import { dayLabel, durationLabel, naira } from '@/lib/booking-time';
 import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
@@ -56,7 +57,13 @@ async function send(url: string, method: string, body?: unknown) {
 
 /** Where a provider sets up booked services: the services, opening hours, days off and how bookings are confirmed. */
 export default function ProviderServicesPage() {
-  useRequireTrading('/provider/dashboard');
+  // Services can be added once the identity check is done (customers see them after approval).
+  const trading = useTradingStatus('provider');
+  const router = useRouter();
+  const verified = trading.mayTrade || !!trading.roleState?.documentsComplete;
+  useEffect(() => {
+    if (trading.loaded && !verified) router.replace('/provider/dashboard');
+  }, [trading.loaded, verified, router]);
   const { toast } = useToast();
   const [services, setServices] = useState<Service[] | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -69,6 +76,13 @@ export default function ProviderServicesPage() {
     if (st.ok) setSettings((await st.json()).settings);
   }, []);
   useEffect(() => { load(); }, [load]);
+  // Straight from finishing the identity check (?new=1): open "Add a service" right away.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('new') !== '1') return;
+    setEditing('new');
+    toast({ title: 'Identity check done', description: 'Next, add your first service.' });
+    router.replace('/provider/services');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const remove = async (s: Service) => {
     try {

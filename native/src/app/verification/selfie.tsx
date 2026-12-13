@@ -70,6 +70,8 @@ export default function Selfie() {
       all.forEach((uri, i) => form.append(i === 0 ? 'neutral' : `move${i - 1}`, { uri, name: `${i}.jpg`, type: 'image/jpeg' } as any));
       await api(`/api/account/liveness/${check.id}`, { method: 'POST', form });
       setDone(true);
+      // Back to the checklist on its own: if this was the last thing missing, it moves on to the next step.
+      setTimeout(() => { if (router.canGoBack()) router.back(); }, 1200);
     } catch (e: any) {
       setErr(e.message);
       setCheck(null);

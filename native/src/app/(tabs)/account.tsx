@@ -57,18 +57,6 @@ export default function Account() {
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ]);
   };
-  // The first screen lists every account used on this phone: pick one, or add another.
-  const switchAccount = () => {
-    const go2 = async () => {
-      await signOut();
-      router.replace('/welcome');
-    };
-    if (Platform.OS === 'web') return void go2();
-    Alert.alert('Switch account?', `You’ll be signed out of ${user.email}, then you can pick or add another account.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Switch', onPress: () => void go2() },
-    ]);
-  };
   const open = (path: string) => () => WebBrowser.openBrowserAsync(`${API_URL}${path}`);
 
   const groups: Group[] = [
@@ -150,7 +138,7 @@ export default function Account() {
       ...(bio ? [{ icon: Fingerprint, label: bioOn ? `${bio} sign-in: on` : `Use ${bio} to sign in`, onPress: toggleBio }] : []),
     ],
   });
-  groups.push({ items: [{ icon: Users, label: 'Switch account', onPress: switchAccount }, { icon: LogOut, label: 'Sign Out', onPress: confirmSignOut }] });
+  groups.push({ items: [{ icon: LogOut, label: 'Sign Out', onPress: confirmSignOut }] });
 
   const roleLabel = has('admin') ? 'Admin' : 'Customer';
 

@@ -1,6 +1,6 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { CheckCircle2, Circle, Camera } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, ErrorNote, Field, Loading, Pill, Row, Screen, Segmented, Txt } from '@/components/ui';
 import { api, uploadImage } from '@/lib/api';
@@ -23,8 +23,14 @@ type State = {
   phoneRequired: boolean;
   approvalStatus: string;
   approvalNote: string | null;
-  tradingRoles: { role: string; label: string; approvalStatus: string; approvalNote: string | null; requiredDocuments: Doc[]; readyForReview: boolean; mayTrade: boolean; route?: string; routes?: Route[] }[];
+  tradingRoles: { role: string; label: string; documentsComplete: boolean; approvalStatus: string; approvalNote: string | null; requiredDocuments: Doc[]; readyForReview: boolean; mayTrade: boolean; route?: string; routes?: Route[] }[];
 };
+
+/**
+ * Where each business goes the moment its identity check is complete: the next step of its setup.
+ * Delivery agents have nothing to do until they're approved, so they stay here.
+ */
+const AFTER_VERIFY: Partial<Record<string, string>> = { provider: '/pro/service/new', vendor: '/vendor/profile' };
 
 const tone = (s: string) => (s === 'approved' ? 'good' : s === 'rejected' ? 'bad' : 'warn') as 'good' | 'bad' | 'warn';
 const word = (s: string) => (s === 'approved' ? 'Approved' : s === 'rejected' ? 'Needs changes' : 'In review');
@@ -32,7 +38,30 @@ const word = (s: string) => (s === 'approved' ? 'Approved' : s === 'rejected' ? 
 export default function Verification() {
   const c = useColors('shop');
   const { refresh } = useSession();
-  const q = useGet<{ state: State }>(['verification'], '/api/account/verification');
+  const [focused, setFocused] = useState(true);
+  const [pending, setPending] = useState(true);
+  const q = useGet<{ state: State }>(['verification'], '/api/account/verification', {
+    // Live while this screen is open and something is still missing (e.g. a document added on the website).
+    refetchInterval: focused && pending ? 5000 : undefined,
+  });
+  // Back from the selfie check: look again straight away.
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    q.refetch();
+    return () => setFocused(false);
+  }, [q.refetch])); // eslint-disable-line react-hooks/exhaustive-deps
+  // The moment a role's documents are all in, go on to the next setup step (providers: add a service).
+  const doneBefore = useRef<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    const roles = q.data?.state?.tradingRoles;
+    if (!roles) return;
+    const now = Object.fromEntries(roles.map((r) => [r.role, !!r.documentsComplete]));
+    const before = doneBefore.current;
+    doneBefore.current = now;
+    setPending(roles.some((r) => !r.documentsComplete));
+    const finished = before ? roles.find((r) => r.documentsComplete && before[r.role] === false && AFTER_VERIFY[r.role]) : undefined;
+    if (finished) router.replace(AFTER_VERIFY[finished.role] as never);
+  }, [q.data]);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
@@ -42,9 +71,10 @@ export default function Verification() {
   const [routeChoice, setRouteChoice] = useState<Record<string, string>>({});
   const st = q.data?.state;
 
-  const upload = async (kind: string, camera: boolean) => {
+  // Documents are uploaded from the phone's photos or files; only the selfie check uses the camera.
+  const upload = async (kind: string) => {
     setErr(null);
-    const uri = await pickPhoto({ camera });
+    const uri = await pickPhoto({ camera: false });
     if (!uri) return;
     setBusy(kind);
     try {
@@ -133,10 +163,7 @@ export default function Verification() {
                   {d.live ? (
                     <Button side="shop" small kind={d.uploaded ? 'ghost' : 'primary'} title={d.uploaded ? 'Retake' : 'Start'} icon={<Camera size={14} color={d.uploaded ? c.text : c.onPrimary} />} onPress={() => router.push('/verification/selfie')} />
                   ) : (
-                    <Row gap={6}>
-                      <Button side="shop" small kind="ghost" title="Photo" loading={busy === d.kind} onPress={() => upload(d.kind, true)} />
-                      <Button side="shop" small kind={d.uploaded ? 'ghost' : 'primary'} title={d.uploaded ? 'Replace' : 'Upload'} onPress={() => upload(d.kind, false)} />
-                    </Row>
+                    <Button side="shop" small kind={d.uploaded ? 'ghost' : 'primary'} title={d.uploaded ? 'Replace' : 'Upload'} loading={busy === d.kind} onPress={() => upload(d.kind)} />
                   )}
                 </Row>
                 </View>

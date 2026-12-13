@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +13,15 @@ import { LiveSelfieCheck } from '@/components/account/LiveSelfieCheck';
 import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
 import { rules } from '@/lib/field-rules';
+
+/**
+ * Where each business goes the moment its identity check is complete: the next step of its setup.
+ * Delivery agents have nothing to do until they're approved, so they stay put.
+ */
+const AFTER_VERIFY: Partial<Record<string, string>> = {
+  provider: '/provider/services?new=1',
+  vendor: '/vendor/dashboard?tab=profile',
+};
 
 const PHONE_RULES = { phone: rules.phone, code: rules.digits(6, 'the code from the text') };
 
@@ -73,16 +83,35 @@ export function AccountVerification({ focus }: { focus?: 'vendor' | 'delivery_ag
   // Which verification route each role is showing (shops pick "with CAC" or "without CAC").
   const [routeChoice, setRouteChoice] = useState<Record<string, string>>({});
 
+  const router = useRouter();
+  // Which roles had their documents complete last time we looked, so we notice the moment one finishes.
+  const doneBefore = useRef<Record<string, boolean> | null>(null);
   const load = useCallback(async () => {
-    const res = await fetch('/api/account/verification');
+    const res = await fetch('/api/account/verification', { cache: 'no-store' });
     if (res.ok) {
-      const { state } = await res.json();
+      const { state } = (await res.json()) as { state: VerificationState };
       setState(state);
       setPhone((p) => p || state.phone || '');
+      const now = Object.fromEntries(state.tradingRoles.map((r) => [r.role, r.documentsComplete]));
+      const before = doneBefore.current;
+      doneBefore.current = now;
+      const finished = before ? state.tradingRoles.find((r) => r.documentsComplete && before[r.role] === false && AFTER_VERIFY[r.role]) : undefined;
+      if (finished) router.push(AFTER_VERIFY[finished.role]!);
     }
-  }, []);
+  }, [router]);
   useEffect(() => {
     load();
+    // Keep it live: steps done in the app (or another tab) show up here within a few seconds.
+    const tick = () => {
+      const pending = !doneBefore.current || Object.values(doneBefore.current).some((v) => !v);
+      if (pending && document.visibilityState === 'visible') void load();
+    };
+    const t = window.setInterval(tick, 5000);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener('focus', tick);
+    };
   }, [load]);
 
   async function phoneAction(body: Record<string, string>) {

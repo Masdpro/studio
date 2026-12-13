@@ -110,6 +110,14 @@ describe('move detection', () => {
     expect(play('open_mouth', repeat({ mouth: 0.7 }, 8)).done).toBe(true);
     expect(play('open_mouth', repeat({ mouth: 0.2 }, 20)).done).toBe(false);
   });
+  it('open mouth counts from the lip gap even when the jaw score stays low', () => {
+    const open = metricsFromLandmarks(face({ lipGap: 0.05 }), { jawOpen: 0.15, eyeBlinkLeft: 0, eyeBlinkRight: 0 })!;
+    expect(open.mouth).toBeGreaterThan(0.6);
+    expect(play('open_mouth', repeat({ mouth: open.mouth }, 8)).done).toBe(true);
+    // A slightly parted mouth is not enough, and gets a hint.
+    const parted = metricsFromLandmarks(face({ lipGap: 0.01 }), { jawOpen: 0.05 })!;
+    expect(play('open_mouth', repeat({ mouth: parted.mouth }, 20)).done).toBe(false);
+  });
   it('nod needs the head to go and come back', () => {
     expect(play('nod', [...repeat({ pitch: 0.6 }, 4), ...repeat({ pitch: 0.5 }, 2)])).toEqual({ done: true, captured: true });
     expect(play('nod', repeat({ pitch: 0.6 }, 20)).done).toBe(false); // head left down

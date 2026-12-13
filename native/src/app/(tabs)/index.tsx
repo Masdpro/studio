@@ -353,7 +353,7 @@ export default function Home() {
   const { pinPrompt, locked } = useSession();
   // The tour is a full-screen overlay, so it only shows while Home itself is on screen: never on top of the
   // PIN set-up, Change PIN or the app lock (or any other screen opened over Home).
-  const [focused, setFocused] = useState(true);
+  const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
     setFocused(true);
     return () => setFocused(false);
