@@ -7,13 +7,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ShoppingBasket, Clock, CheckCircle, XCircle, Hourglass, AlertTriangle, Truck, UserCheck, FileText, Handshake } from 'lucide-react';
 import { format } from 'date-fns';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 interface CustomerErrandListItemProps {
   errand: ErrandRequest;
   pendingQuoteCount?: number;
   onViewQuotes?: (errandId: string) => void;
   onAcceptQuote?: (errandId: string, quoteId: string) => void; // Placeholder for now
-  // onCancelErrand?: (errandId: string) => void;
+  /** Shown only while no agent has been given the errand. */
+  onCancelErrand?: (errandId: string) => void;
 }
 
 const getStatusVariant = (status: ErrandRequest['status']): React.ComponentProps<typeof Badge>['variant'] => {
@@ -53,7 +55,7 @@ const getStatusIcon = (status: ErrandRequest['status']) => {
   }
 };
 
-export function CustomerErrandListItem({ errand, pendingQuoteCount = 0, onViewQuotes, onAcceptQuote }: CustomerErrandListItemProps) {
+export function CustomerErrandListItem({ errand, pendingQuoteCount = 0, onViewQuotes, onCancelErrand }: CustomerErrandListItemProps) {
   const displayDate = format(new Date(errand.createdAt), 'PPpp');
 
   const getDisplayStatusText = (status: ErrandRequest['status']) => {
@@ -71,6 +73,7 @@ export function CustomerErrandListItem({ errand, pendingQuoteCount = 0, onViewQu
     return map[status] || status;
   };
 
+  const waiting = (errand.status === 'PendingQuotes' || errand.status === 'AwaitingAcceptance') && !errand.assignedAgentId;
   const canViewQuotes = (errand.status === 'PendingQuotes' || errand.status === 'AwaitingAcceptance') && pendingQuoteCount > 0 && onViewQuotes;
 
   return (
@@ -125,9 +128,9 @@ export function CustomerErrandListItem({ errand, pendingQuoteCount = 0, onViewQu
             <span>Total Paid: ₦{errand.finalTotalCost.toLocaleString()}</span>
           ) : errand.status === 'AgentAssigned' && errand.estimatedTotalItemCost && errand.deliveryFee ? (
             <span>Est. Total (Accepted Quote): ₦{(errand.estimatedTotalItemCost + errand.deliveryFee).toLocaleString()}</span>
-          ) : (
+          ) : waiting ? (
             <span>Awaiting Quotes / Acceptance...</span>
-          )}
+          ) : null}
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {canViewQuotes && (
@@ -140,7 +143,23 @@ export function CustomerErrandListItem({ errand, pendingQuoteCount = 0, onViewQu
               <FileText className="mr-2 h-4 w-4" /> View Quotes ({pendingQuoteCount})
             </Button>
           )}
-           {/* Future: Add more actions here based on status like Cancel Errand */}
+          {waiting && onCancelErrand && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm"><XCircle className="mr-2 h-4 w-4" />Cancel errand</Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Cancel this errand?</AlertDialogTitle>
+                  <AlertDialogDescription>Agents will stop seeing it, and any quotes you got will close. You can always post a new one.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep it</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => onCancelErrand(errand.id)}>Cancel errand</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </CardFooter>
     </Card>

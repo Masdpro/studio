@@ -13,13 +13,15 @@ export const errandMachine = defineMachine<ErrandRequestStatus, 'customer' | 'ag
     InProgress: { meaning: 'Agent is shopping.', planned: true },
     OutForDelivery: { meaning: 'Agent is bringing the items.', planned: true },
     Delivered: { meaning: 'Errand completed.', planned: true, final: true },
-    CancelledByCustomer: { meaning: 'Customer cancelled.', planned: true, final: true },
+    CancelledByCustomer: { meaning: 'Customer cancelled before accepting a quote.', final: true },
     CancelledByAgent: { meaning: 'Agent cancelled.', planned: true, final: true },
     Expired: { meaning: 'Nobody quoted or no quote accepted in time.', planned: true, final: true },
   },
   transitions: [
     { from: 'PendingQuotes', to: 'AwaitingAcceptance', event: 'first quote arrives', by: ['agent'], checkedElsewhere: ['agent is verified and approved'] },
     { from: 'AwaitingAcceptance', to: 'AgentAssigned', event: 'customer accepts a quote', by: ['customer'], checkedElsewhere: ['quote is still Pending'] },
+    { from: 'PendingQuotes', to: 'CancelledByCustomer', event: 'customer cancels before any quote', by: ['customer'] },
+    { from: 'AwaitingAcceptance', to: 'CancelledByCustomer', event: 'customer cancels instead of accepting a quote', by: ['customer'], checkedElsewhere: ['no agent assigned yet'] },
   ],
 });
 
@@ -31,13 +33,13 @@ export const errandQuoteMachine = defineMachine<ErrandQuoteStatus>({
   states: {
     Pending: { meaning: 'Waiting for the customer.' },
     Accepted: { meaning: 'The customer chose this quote.', final: true },
-    Rejected: { meaning: 'The customer chose another quote.', final: true },
+    Rejected: { meaning: 'The customer chose another quote, or cancelled the errand.', final: true },
     Expired: { meaning: 'Timed out.', planned: true, final: true },
     Withdrawn: { meaning: 'The agent took it back.', planned: true, final: true },
   },
   transitions: [
     { from: 'Pending', to: 'Accepted', event: 'customer accepts this quote' },
-    { from: 'Pending', to: 'Rejected', event: 'customer accepts another quote' },
+    { from: 'Pending', to: 'Rejected', event: 'customer accepts another quote, or cancels the errand' },
   ],
 });
 

@@ -34,6 +34,19 @@ export default function ErrandScreen() {
       }
     });
 
+  // Only while no rider has been given it (still waiting for quotes, or none accepted yet).
+  const cancel = () =>
+    confirmAsk('Cancel this errand?', 'Riders will stop seeing it, and any quotes you got will close.', 'Cancel errand', async () => {
+      setErr(null);
+      try {
+        await api(`/api/errands/${id}`, { method: 'DELETE' });
+        qc.invalidateQueries({ queryKey: ['errands'] });
+        quotes.refetch();
+      } catch (x: any) {
+        setErr(x.message);
+      }
+    });
+
   return (
     <Screen side="shop" edges={[]} refreshing={list.isRefetching} onRefresh={() => { list.refetch(); quotes.refetch(); }}>
       <Stack.Screen options={{ title: 'Errand' }} />
@@ -56,6 +69,7 @@ export default function ErrandScreen() {
         </Card>
       ))}
       <ErrorNote error={err ? new Error(err) : null} />
+      {choosing ? <Button side="shop" kind="ghost" title="Cancel errand" style={{ marginTop: 16 }} onPress={cancel} /> : null}
     </Screen>
   );
 }

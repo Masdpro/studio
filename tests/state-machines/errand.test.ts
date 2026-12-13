@@ -8,7 +8,7 @@ import { db } from '@/db';
 import { errandQuotes, errandRequests } from '@/db/schema';
 import { POST as createErrand } from '@/app/api/errands/route';
 import { POST as submitQuote } from '@/app/api/errands/[errandId]/quotes/route';
-import { PATCH as acceptQuote } from '@/app/api/errands/[errandId]/route';
+import { DELETE as cancelErrand, PATCH as acceptQuote } from '@/app/api/errands/[errandId]/route';
 import { jsonRequest, makeAgent, makeUser, params, signInAs } from '../helpers';
 
 const errand = (id: string) => db.select().from(errandRequests).where(eq(errandRequests.id, id)).get()!;
@@ -100,5 +100,34 @@ describe('errand: rules added with the state machine', () => {
     expect(errand(id).assignedAgentId).toBe(a1);
     expect(quote(q1).status).toBe('Accepted');
     expect(quote(q2).status).toBe('Rejected');
+  });
+});
+
+describe('cancelling an errand', () => {
+  it('PendingQuotes → CancelledByCustomer: the customer can cancel before any quote', async () => {
+    const id = await newErrand();
+    signInAs(customer);
+    expect((await cancelErrand(jsonRequest('DELETE'), params({ errandId: id }))).status).toBe(200);
+    expect(errand(id).status).toBe('CancelledByCustomer');
+  });
+
+  it('AwaitingAcceptance → CancelledByCustomer: open quotes close', async () => {
+    const id = await newErrand();
+    const q = (await (await quoteAs(makeAgent(), id)).json()).id as string;
+    signInAs(customer);
+    expect((await cancelErrand(jsonRequest('DELETE'), params({ errandId: id }))).status).toBe(200);
+    expect(errand(id).status).toBe('CancelledByCustomer');
+    expect(quote(q).status).toBe('Rejected');
+  });
+
+  it('can’t be cancelled once an agent has it, or by someone else', async () => {
+    const id = await newErrand();
+    signInAs(makeUser());
+    expect((await cancelErrand(jsonRequest('DELETE'), params({ errandId: id }))).status).toBe(403);
+    const q = (await (await quoteAs(makeAgent(), id)).json()).id as string;
+    signInAs(customer);
+    expect((await acceptQuote(jsonRequest('PATCH', { acceptedQuoteId: q }), params({ errandId: id }))).status).toBe(200);
+    expect((await cancelErrand(jsonRequest('DELETE'), params({ errandId: id }))).status).toBe(409);
+    expect(errand(id).status).toBe('AgentAssigned');
   });
 });

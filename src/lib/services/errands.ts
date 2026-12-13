@@ -189,3 +189,35 @@ function rowToErrandQuote(row: typeof errandQuotesTable.$inferSelect): ErrandQuo
     createdAt: row.createdAt,
   };
 }
+
+/**
+ * The customer cancels an errand nobody has been given yet (still waiting for quotes, or quotes waiting for a
+ * choice). The agents who quoted are told and their quotes close. Once an agent is assigned it can't be
+ * cancelled here. Returns false when the errand had already moved on.
+ */
+export async function cancelErrandByCustomer(errandId: string, customerId: string): Promise<boolean> {
+  const fromStates = errandMachine.stateNames.filter((s) => errandMachine.can(s, 'CancelledByCustomer', 'customer'));
+  const quoted = db.transaction((tx) => {
+    const res = tx.update(errandRequestsTable)
+      .set({ status: 'CancelledByCustomer' })
+      .where(and(eq(errandRequestsTable.id, errandId), eq(errandRequestsTable.customerId, customerId), inArray(errandRequestsTable.status, fromStates), isNull(errandRequestsTable.assignedAgentId)))
+      .run();
+    if (res.changes !== 1) return null;
+    const pending = tx.select({ agentId: errandQuotesTable.agentId }).from(errandQuotesTable)
+      .where(and(eq(errandQuotesTable.errandRequestId, errandId), eq(errandQuotesTable.status, 'Pending'))).all();
+    tx.update(errandQuotesTable).set({ status: 'Rejected' })
+      .where(and(eq(errandQuotesTable.errandRequestId, errandId), eq(errandQuotesTable.status, 'Pending'))).run();
+    return pending.map((q) => q.agentId);
+  });
+  if (!quoted) return false;
+  for (const agentId of new Set(quoted)) {
+    await createNotification({
+      userId: agentId,
+      message: 'An errand you quoted on was cancelled by the customer.',
+      category: 'Activity',
+      link: '/delivery-agent/dashboard',
+      iconName: 'XCircle',
+    });
+  }
+  return true;
+}

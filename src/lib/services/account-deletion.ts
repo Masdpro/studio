@@ -12,6 +12,9 @@
  *
  * It is refused while anything is still in progress (an order, booking, errand or bank payout) or
  * while money is left in the wallet, so nobody loses money or leaves a customer waiting.
+ *
+ * An admin can delete someone else's account the same way (adminDeleteAccount), with a reason; the same
+ * checks apply, and admin accounts can't be deleted.
  */
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
@@ -52,12 +55,17 @@ const ERRAND_IN_PROGRESS = ['AgentAssigned', 'InProgress', 'OutForDelivery'];
 const ERRAND_WAITING = ['PendingQuotes', 'AwaitingAcceptance'];
 const PAYOUT_IN_PROGRESS = ['awaiting_approval', 'awaiting_otp', 'pending'] as const;
 
-/** Everything that has to be finished before this account can be deleted (empty when it can go). */
-export function deletionBlockers(userId: string): string[] {
+/**
+ * Everything that has to be finished before this account can be deleted (empty when it can go).
+ * `forAdmin` words the reasons for an admin looking at someone else's account.
+ */
+export function deletionBlockers(userId: string, forAdmin = false): string[] {
   const reasons: string[] = [];
   const user = db.select().from(users).where(eq(users.id, userId)).get();
   if (!user) return ['Account not found.'];
-  if (user.role === 'admin') reasons.push('Admin accounts can’t be deleted here. Ask the account owner to remove you as an admin first.');
+  if (user.role === 'admin') {
+    reasons.push(forAdmin ? 'Admin accounts can’t be deleted.' : 'Admin accounts can’t be deleted here. Ask the account owner to remove you as an admin first.');
+  }
 
   const openOrders = db
     .select({ n: sql<number>`count(*)` })
@@ -85,10 +93,13 @@ export function deletionBlockers(userId: string): string[] {
     .from(withdrawals)
     .where(and(eq(withdrawals.userId, userId), inArray(withdrawals.status, [...PAYOUT_IN_PROGRESS])))
     .get()!.n;
-  if (payouts) reasons.push('A withdrawal to your bank is still being processed. Wait for it to finish.');
+  if (payouts) reasons.push(forAdmin ? 'A withdrawal to their bank is still being processed.' : 'A withdrawal to your bank is still being processed. Wait for it to finish.');
 
   const balance = db.select({ b: wallets.balance }).from(wallets).where(eq(wallets.userId, userId)).get()?.b ?? 0;
-  if (balance > 0) reasons.push(`Your wallet still has ₦${balance.toLocaleString('en-NG')}. Withdraw it to your bank first, so you don’t lose it.`);
+  if (balance > 0) {
+    const amount = `₦${balance.toLocaleString('en-NG')}`;
+    reasons.push(forAdmin ? `Their wallet still has ${amount}. It has to be withdrawn first.` : `Your wallet still has ${amount}. Withdraw it to your bank first, so you don’t lose it.`);
+  }
 
   return reasons;
 }
@@ -109,7 +120,30 @@ export async function deleteAccount(userId: string, password: string, now = new 
 
   const reasons = deletionBlockers(userId);
   if (reasons.length) throw new AccountDeletionError('Your account can’t be deleted yet.', user.role === 'admin' ? 'NOT_ALLOWED' : 'BLOCKED', reasons);
+  await wipeAccount(userId, now, 'Account deleted by its owner');
+  log.info('Account deleted by its owner', { area: 'security', userId });
+  return { deleted: true as const };
+}
 
+/**
+ * An admin deletes someone else's account, with a reason (kept on the account and in the log). The same
+ * checks as for the owner apply; admin accounts and the admin's own account can't be deleted this way.
+ */
+export async function adminDeleteAccount(adminId: string, userId: string, reason: unknown, now = new Date()) {
+  const user = db.select().from(users).where(eq(users.id, userId)).get();
+  if (!user || user.email.endsWith('@deleted.cbuyapp.com')) throw new AccountDeletionError('Account not found.', 'NOT_FOUND');
+  if (user.id === adminId || user.role === 'admin') throw new AccountDeletionError('Admin accounts can’t be deleted.', 'NOT_ALLOWED');
+  const note = typeof reason === 'string' ? reason.trim().slice(0, 200) : '';
+  if (note.length < 3) throw new AccountDeletionError('Give a short reason for deleting this account.', 'CONFIRM_FAILED');
+  const reasons = deletionBlockers(userId, true);
+  if (reasons.length) throw new AccountDeletionError('This account can’t be deleted yet.', 'BLOCKED', reasons);
+  await wipeAccount(userId, now, `Account deleted by an admin: ${note}`);
+  log.info('Account deleted by an admin', { area: 'security', userId, adminId, reason: note });
+  return { deleted: true as const };
+}
+
+/** Wipes the personal details and closes the account (the checks are done by the callers). */
+async function wipeAccount(userId: string, now: Date, why: string) {
   // Private files (ID documents, selfie photos) are removed after the database change succeeds.
   const files = db.select({ f: verificationDocuments.fileName }).from(verificationDocuments).where(eq(verificationDocuments.userId, userId)).all().map((r) => r.f);
   for (const r of db.select({ frames: livenessChecks.frames }).from(livenessChecks).where(eq(livenessChecks.userId, userId)).all()) {
@@ -132,7 +166,7 @@ export async function deleteAccount(userId: string, password: string, now = new 
         passwordHash: unusablePassword,
         // A suspended account can't sign in and its shop, service business and delivery profile are hidden.
         suspendedAt: now,
-        suspendedReason: 'Account deleted by its owner',
+        suspendedReason: why,
         sessionVersion: sql`${users.sessionVersion} + 1`,
       })
       .where(eq(users.id, userId))
@@ -165,6 +199,4 @@ export async function deleteAccount(userId: string, password: string, now = new 
   for (const f of files) {
     await deleteFile('private', f).catch((err) => log.warn('Could not remove a private file of a deleted account', { area: 'security', err }));
   }
-  log.info('Account deleted by its owner', { area: 'security', userId });
-  return { deleted: true as const };
 }

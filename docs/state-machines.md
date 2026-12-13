@@ -150,12 +150,13 @@ stateDiagram-v2
   note right of InProgress : planned
   note right of OutForDelivery : planned
   note right of Delivered : planned
-  note right of CancelledByCustomer : planned
   note right of CancelledByAgent : planned
   note right of Expired : planned
   [*] --> PendingQuotes
   PendingQuotes --> AwaitingAcceptance : first quote arrives (agent)
   AwaitingAcceptance --> AgentAssigned : customer accepts a quote (customer)
+  PendingQuotes --> CancelledByCustomer : customer cancels before any quote (customer)
+  AwaitingAcceptance --> CancelledByCustomer : customer cancels instead of accepting a quote (customer)
   Delivered --> [*]
   CancelledByCustomer --> [*]
   CancelledByAgent --> [*]
@@ -170,7 +171,7 @@ stateDiagram-v2
 | `InProgress` | Agent is shopping. _(planned)_ |
 | `OutForDelivery` | Agent is bringing the items. _(planned)_ |
 | `Delivered` | Errand completed. _(final, planned)_ |
-| `CancelledByCustomer` | Customer cancelled. _(final, planned)_ |
+| `CancelledByCustomer` | Customer cancelled before accepting a quote. _(final)_ |
 | `CancelledByAgent` | Agent cancelled. _(final, planned)_ |
 | `Expired` | Nobody quoted or no quote accepted in time. _(final, planned)_ |
 
@@ -178,6 +179,8 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | `PendingQuotes` | `AwaitingAcceptance` | first quote arrives | agent | agent is verified and approved |
 | `AwaitingAcceptance` | `AgentAssigned` | customer accepts a quote | customer | quote is still Pending |
+| `PendingQuotes` | `CancelledByCustomer` | customer cancels before any quote | customer | — |
+| `AwaitingAcceptance` | `CancelledByCustomer` | customer cancels instead of accepting a quote | customer | no agent assigned yet |
 
 ## Errand quote
 
@@ -191,7 +194,7 @@ stateDiagram-v2
   note right of Withdrawn : planned
   [*] --> Pending
   Pending --> Accepted : customer accepts this quote
-  Pending --> Rejected : customer accepts another quote
+  Pending --> Rejected : customer accepts another quote, or cancels the errand
   Accepted --> [*]
   Rejected --> [*]
   Expired --> [*]
@@ -202,14 +205,14 @@ stateDiagram-v2
 | --- | --- |
 | `Pending` | Waiting for the customer. |
 | `Accepted` | The customer chose this quote. _(final)_ |
-| `Rejected` | The customer chose another quote. _(final)_ |
+| `Rejected` | The customer chose another quote, or cancelled the errand. _(final)_ |
 | `Expired` | Timed out. _(final, planned)_ |
 | `Withdrawn` | The agent took it back. _(final, planned)_ |
 
 | From | To | When | Who | Rules |
 | --- | --- | --- | --- | --- |
 | `Pending` | `Accepted` | customer accepts this quote | system | — |
-| `Pending` | `Rejected` | customer accepts another quote | system | — |
+| `Pending` | `Rejected` | customer accepts another quote, or cancels the errand | system | — |
 
 ## Role approval
 

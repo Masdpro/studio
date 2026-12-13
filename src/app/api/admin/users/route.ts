@@ -21,6 +21,7 @@ export async function GET() {
       approvalStatus: u.approvalStatus,
       emailVerified: !!u.emailVerifiedAt,
       suspended: !!u.suspendedAt,
+      deleted: u.email.endsWith('@deleted.cbuyapp.com'),
       suspendedReason: u.suspendedReason ?? '',
       createdAt: u.createdAt,
       isSuperAdmin: u.role === 'admin' && !!u.isSuperAdmin,

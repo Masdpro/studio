@@ -13,7 +13,8 @@ import { suspendedVendorIds as suspendedAccountIds } from '@/lib/services/produc
 import { isListedProvider } from '@/lib/services/bookings';
 import { deleteAccount, deletionBlockers } from '@/lib/services/account-deletion';
 import { GET as blockersApi, POST as deleteApi } from '@/app/api/account/delete/route';
-import { jsonRequest, makeOrder, makeProvider, makeUser, makeVendor, signInAs } from './helpers';
+import { DELETE as adminDeleteApi } from '@/app/api/admin/users/[userId]/route';
+import { jsonRequest, makeOrder, makeProvider, makeUser, makeVendor, params, signInAs } from './helpers';
 
 const withPassword = async (id: string) => db.update(users).set({ passwordHash: await bcrypt.hash('password123', 4) }).where(eq(users.id, id)).run();
 const fund = (userId: string, amount: number) => db.transaction((tx) => applyEntry(tx, { id: `t-${userId}-${amount}-${Math.random()}`, userId, type: 'funding', amount, description: 'test' }));
@@ -86,5 +87,33 @@ describe('deleting your own account', () => {
     const id = makeUser({ role: 'admin' });
     await withPassword(id);
     await expect(deleteAccount(id, 'password123')).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+});
+
+describe('an admin deleting an account', () => {
+  it('needs a reason, wipes the account and records why', async () => {
+    const id = makeUser();
+    db.update(users).set({ phone: '+2348031234567', displayName: 'Ada' }).where(eq(users.id, id)).run();
+    signInAs(makeUser({ role: 'admin' }));
+    expect((await adminDeleteApi(jsonRequest('DELETE', {}), params({ userId: id }))).status).toBe(400);
+    const res = await adminDeleteApi(jsonRequest('DELETE', { reason: 'Asked us by email' }), params({ userId: id }));
+    expect(res.status).toBe(200);
+    const after = db.select().from(users).where(eq(users.id, id)).get()!;
+    expect(after).toMatchObject({ email: `${id}@deleted.cbuyapp.com`, displayName: 'Deleted account', phone: null });
+    expect(after.suspendedReason).toContain('Asked us by email');
+  });
+
+  it('is refused with the reasons while something is open, and never for admins or non-admins', async () => {
+    const id = makeUser();
+    const vendor = makeVendor('approved');
+    makeOrder({ customerId: id, vendorId: vendor, status: 'Processing' });
+    const admin = makeUser({ role: 'admin' });
+    signInAs(admin);
+    const res = await adminDeleteApi(jsonRequest('DELETE', { reason: 'Spam account' }), params({ userId: id }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).reasons.join(' ')).toMatch(/order/);
+    expect((await adminDeleteApi(jsonRequest('DELETE', { reason: 'Spam account' }), params({ userId: makeUser({ role: 'admin' }) }))).status).toBe(400);
+    signInAs(makeUser());
+    expect((await adminDeleteApi(jsonRequest('DELETE', { reason: 'Spam account' }), params({ userId: vendor }))).status).toBe(401);
   });
 });

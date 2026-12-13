@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { ArrowLeft, Ban, Crown, Loader2, Mail, Search, ShieldMinus, Undo2, UserPlus } from 'lucide-react';
+import { ArrowLeft, Ban, Crown, Loader2, Mail, Search, ShieldMinus, Trash2, Undo2, UserPlus } from 'lucide-react';
 import { AdminGate } from '@/components/admin/AdminGate';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ const ADMIN_RULES = { name: rules.personName, email: rules.email };
 
 type AdminUser = {
   id: string; email: string; name: string; phone: string; roles: string[];
-  approvalStatus: string; emailVerified: boolean; suspended: boolean; suspendedReason: string; createdAt: string;
+  approvalStatus: string; emailVerified: boolean; suspended: boolean; deleted: boolean; suspendedReason: string; createdAt: string;
   isSuperAdmin: boolean; invitePending: boolean;
 };
 
@@ -35,6 +35,7 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [suspending, setSuspending] = useState<AdminUser | null>(null);
+  const [deleting, setDeleting] = useState<AdminUser | null>(null);
   const [me, setMe] = useState<{ id: string; isSuperAdmin: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
   const [newAdmin, setNewAdmin] = useState({ name: '', email: '' });
@@ -72,6 +73,20 @@ export default function AdminUsersPage() {
       load();
     } else {
       toast({ title: 'Could not update account', description: data.error, variant: 'destructive' });
+    }
+  }
+
+  // Deleting is for good. It's refused (with the reasons) while orders, bookings, errands or wallet money are open.
+  async function deleteUser(user: AdminUser, reason: string) {
+    const res = await fetch(`/api/admin/users/${user.id}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast({ title: 'Account deleted', description: `${user.email}'s personal details are wiped and they're signed out everywhere.` });
+      setDeleting(null);
+      load();
+    } else {
+      const why = Array.isArray(data.reasons) && data.reasons.length ? data.reasons.join(' ') : data.error;
+      toast({ title: data.error ?? 'Could not delete the account', description: why === data.error ? undefined : why, variant: 'destructive' });
     }
   }
 
@@ -188,7 +203,9 @@ export default function AdminUsersPage() {
                     </TableCell>
                     <TableCell><div className="flex flex-wrap gap-1">{u.isSuperAdmin && <Badge>super admin</Badge>}{u.roles.map((r) => <Badge key={r} variant="secondary">{r}</Badge>)}</div></TableCell>
                     <TableCell className="text-sm">
-                      {u.suspended ? (
+                      {u.deleted ? (
+                        <div><Badge variant="outline">Deleted</Badge><div className="mt-1 text-xs text-muted-foreground">{u.suspendedReason}</div></div>
+                      ) : u.suspended ? (
                         <div><Badge variant="destructive">Suspended</Badge><div className="mt-1 text-xs text-muted-foreground">{u.suspendedReason}</div></div>
                       ) : (
                         <div className="flex flex-wrap gap-1">
@@ -200,10 +217,15 @@ export default function AdminUsersPage() {
                     </TableCell>
                     <TableCell className="text-sm">{format(new Date(u.createdAt), 'd MMM yyyy')}</TableCell>
                     <TableCell className="text-right">
-                      {u.roles.includes('admin') ? null : u.suspended ? (
-                        <Button variant="outline" size="sm" onClick={() => setSuspended(u, false)}><Undo2 className="mr-1 h-4 w-4" />Restore</Button>
-                      ) : (
-                        <Button variant="outline" size="sm" className="text-destructive" onClick={() => setSuspending(u)}><Ban className="mr-1 h-4 w-4" />Suspend</Button>
+                      {u.roles.includes('admin') || u.deleted ? null : (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {u.suspended ? (
+                            <Button variant="outline" size="sm" onClick={() => setSuspended(u, false)}><Undo2 className="mr-1 h-4 w-4" />Restore</Button>
+                          ) : (
+                            <Button variant="outline" size="sm" className="text-destructive" onClick={() => setSuspending(u)}><Ban className="mr-1 h-4 w-4" />Suspend</Button>
+                          )}
+                          <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDeleting(u)}><Trash2 className="mr-1 h-4 w-4" />Delete</Button>
+                        </div>
                       )}
                     </TableCell>
                   </TableRow>
@@ -265,6 +287,16 @@ export default function AdminUsersPage() {
         confirmLabel="Suspend account"
         placeholder="E.g. Repeated fake orders"
         onConfirm={(reason) => suspending ? setSuspended(suspending, true, reason) : Promise.resolve()}
+      />
+
+      <ReasonDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title="Delete this account for good?"
+        description={deleting ? `${deleting.email} will be signed out everywhere and can never sign in again. Their name, email, phone, address, bank details, ID documents and messages are wiped, and their shop, service business or delivery profile disappears. Past orders and payments stay on record without their details. This can't be undone.` : ''}
+        confirmLabel="Delete account"
+        placeholder="E.g. Asked us to delete it by email"
+        onConfirm={(reason) => deleting ? deleteUser(deleting, reason) : Promise.resolve()}
       />
     </AdminGate>
   );

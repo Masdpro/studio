@@ -111,6 +111,19 @@ export default function ErrandsPage() {
     }
   };
 
+  const handleCancelErrand = async (errandId: string) => {
+    try {
+      const res = await fetch(`/api/errands/${errandId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: 'Could not cancel the errand.' }));
+        throw new Error(error ?? 'Could not cancel the errand.');
+      }
+      toast({ title: 'Errand cancelled' });
+      await loadErrands();
+    } catch (err) {
+      toast({ title: 'Something went wrong', description: err instanceof Error ? err.message : 'Could not cancel the errand.', variant: 'destructive' });
+    }
+  };
 
   const showForm = formOpen || (!isLoading && errands.length === 0);
 
@@ -155,6 +168,7 @@ export default function ErrandsPage() {
                 pendingQuoteCount={pendingQuoteCounts[errand.id] ?? 0}
                 onViewQuotes={handleViewQuotes}
                 onAcceptQuote={handleAcceptQuote}
+                onCancelErrand={handleCancelErrand}
               />
             ))}
           </div>
