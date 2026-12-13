@@ -134,6 +134,13 @@
       "when": 1797109984782,
       "tag": "0018_backfill_password_set",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797161950101,
+      "tag": "0019_account_pins",
+      "breakpoints": true
     }
   ]
 }

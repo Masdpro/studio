@@ -4,9 +4,9 @@ import { bookingErrorResponse, readJson, providerOr401 } from '@/lib/booking-api
 
 type Ctx = { params: Promise<{ serviceId: string }> };
 
-/** Edits a service (including pausing it). */
+/** Edits a service (including pausing it), also while the business is still being verified. */
 export async function PATCH(request: Request, ctx: Ctx) {
-  const v = await providerOr401({ trading: true });
+  const v = await providerOr401();
   if ('res' in v) return v.res;
   const { serviceId } = await ctx.params;
   try {

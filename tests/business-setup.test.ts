@@ -13,10 +13,10 @@ const ids = (s: ReturnType<typeof businessSetup>) => s!.steps.map((x) => x.id);
 const step = (s: ReturnType<typeof businessSetup>, id: string) => s!.steps.find((x) => x.id === id)!;
 
 describe('business setup steps', () => {
-  it('a new service business starts with its first service, then hours, verification, approval and bank', () => {
+  it('a new service business starts with verification, then its first service, hours, approval and bank', () => {
     const id = makeProvider('pending');
     let s = businessSetup(id, 'provider');
-    expect(ids(s)).toEqual(['service', 'hours', 'verify', 'approval', 'bank']);
+    expect(ids(s)).toEqual(['verify', 'service', 'hours', 'approval', 'bank']);
     expect(s!.done).toBe(0);
     expect(s!.title).toBe('Set up your service business');
 
@@ -28,10 +28,10 @@ describe('business setup steps', () => {
     expect(step(s, 'approval').done).toBe(false);
   });
 
-  it('a store: inventory, shop pin, verification, approval, bank; approved and paid-out stores are complete once stocked and pinned', () => {
+  it('a store: verification, shop pin, approval, inventory, bank; approved and paid-out stores are complete once stocked and pinned', () => {
     const id = makeVendor('approved');
     let s = businessSetup(id, 'vendor');
-    expect(ids(s)).toEqual(['inventory', 'pin', 'verify', 'approval', 'bank']);
+    expect(ids(s)).toEqual(['verify', 'pin', 'approval', 'inventory', 'bank']);
     expect(step(s, 'approval').done).toBe(true);
     expect(step(s, 'pin').done).toBe(false);
     db.update(vendors).set({ latitude: 6.5, longitude: 3.4 }).where(eq(vendors.id, id)).run();
@@ -55,7 +55,7 @@ describe('business setup steps', () => {
     signInAs(pro);
     const res = await GET(new Request('http://t/api/account/business-setup?kind=provider'));
     expect(res.status).toBe(200);
-    expect((await res.json()).setup.steps[0].id).toBe('service');
+    expect((await res.json()).setup.steps[0].id).toBe('verify');
     signInAs(null);
     expect((await GET(new Request('http://t/api/account/business-setup?kind=provider'))).status).toBe(401);
   });

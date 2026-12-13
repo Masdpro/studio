@@ -14,6 +14,8 @@ import {
   adminComplete, deleteService, bookingsForProvider, bookingsForCustomer,
 } from '@/lib/services/bookings';
 import { bookingMachine } from '@/lib/state-machines';
+import { isListedProvider } from '@/lib/services/bookings';
+import { listedProviders } from '@/lib/services/providers';
 import { GET as servicesApi } from '@/app/api/services/route';
 import { POST as bookApi } from '@/app/api/bookings/route';
 import { POST as providerAction } from '@/app/api/provider/bookings/[bookingId]/route';
@@ -269,10 +271,13 @@ describe('API', () => {
     expect((await providerAction(jsonRequest('POST', { action: 'cancel' }), params({ bookingId: booking.id }))).status).toBe(200);
   });
 
-  it('unverified providers can\'t add services', async () => {
+  it('unverified providers can add services, but customers can\'t see or book them until approved', async () => {
     const v = makeProvider('pending');
     signInAs(v);
-    expect((await addService(jsonRequest('POST', { name: 'Braids', price: 8000, durationMin: 120, location: 'shop' }))).status).toBe(403);
+    const res = await addService(jsonRequest('POST', { name: 'Braids', price: 8000, durationMin: 120, location: 'shop' }));
+    expect(res.status).toBe(201);
+    expect(isListedProvider(v)).toBe(false);
+    expect(listedProviders().some((p) => p.id === v)).toBe(false);
   });
 
   it('the rules are written down as a state machine', () => {

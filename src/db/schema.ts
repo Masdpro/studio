@@ -32,7 +32,7 @@ export const users = sqliteTable('users', {
 export const verificationCodes = sqliteTable('verification_codes', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
-  channel: text('channel', { enum: ['email', 'phone', 'password_reset'] }).notNull(),
+  channel: text('channel', { enum: ['email', 'phone', 'password_reset', 'login'] }).notNull(), // login: the website's PIN sign-in code
   target: text('target').notNull(), // the email address or phone number being verified
   codeHash: text('code_hash').notNull(),
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
@@ -568,4 +568,30 @@ export const pushTokens = sqliteTable(
     lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [index('push_tokens_user_idx').on(t.userId)],
+);
+
+/** The account's 4-digit sign-in PIN (one for the account; used on phones that have signed in fully once). */
+export const accountPins = sqliteTable('account_pins', {
+  userId: text('user_id').primaryKey(),
+  pinHash: text('pin_hash').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Phones and browsers where the account has signed in fully (password, Google, Apple). Only these can sign
+ * in with the PIN: a stolen PIN is useless anywhere else. A phone is dropped after 5 wrong PINs, and all are dropped
+ * when the account's sessions are reset (password change or reset).
+ */
+export const trustedDevices = sqliteTable(
+  'trusted_devices',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    deviceKeyHash: text('device_key_hash').notNull(), // sha256 of the phone's secret device key
+    sessionVersion: integer('session_version').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [uniqueIndex('trusted_devices_user_device_idx').on(t.userId, t.deviceKeyHash)],
 );

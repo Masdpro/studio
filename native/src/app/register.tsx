@@ -45,12 +45,13 @@ export default function Register() {
   const { signIn, user } = useSession();
   const { c } = useSide();
   // ?kind=vendor (or delivery_agent, provider) opens the form for that kind of sign-up, from the account menu.
-  const { kind: asked } = useLocalSearchParams<{ kind?: string }>();
+  // ?email= comes from sign-in when no account uses that email yet.
+  const { kind: asked, email: givenEmail } = useLocalSearchParams<{ kind?: string; email?: string }>();
   const askedBusiness = asked === 'vendor' || asked === 'delivery_agent' || asked === 'provider' ? asked : null;
   // Everyone starts as a customer: signed out, this is the customer sign-up (a business asked for is
   // added right after); signed in, it adds a business to the account.
   const [kind, setKind] = useState<Kind>(user ? askedBusiness ?? 'vendor' : 'customer');
-  const [f, setF] = useState<Record<string, string>>({ city: 'Lagos', country: 'Nigeria' });
+  const [f, setF] = useState<Record<string, string>>({ city: 'Lagos', country: 'Nigeria', ...(givenEmail ? { email: givenEmail } : {}) });
   const set = (k: string) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [needsCaptcha, setNeedsCaptcha] = useState(false);

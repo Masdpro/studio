@@ -1,8 +1,10 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { biometricInfo, biometricsOn, disableBiometrics } from '@/lib/biometrics';
 import * as WebBrowser from 'expo-web-browser';
 import {
   Banknote, BarChart3, Bike, CalendarCheck, CalendarCog, ChevronRight, Compass, FileText, Info, ListChecks, LogOut, Package,
-  Receipt, SearchCheck, Settings, ShieldCheck, Store, Trash2, Truck, UserPlus, Users, UserRound, Wallet, type LucideIcon,
+  Receipt, SearchCheck, Settings, ShieldCheck, Store, Trash2, Truck, UserPlus, Users, UserRound, Wallet, type LucideIcon, KeyRound, Fingerprint
 } from 'lucide-react-native';
 import { Fragment, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, View } from 'react-native';
@@ -24,17 +26,44 @@ type Group = { label?: string; items: Item[] };
  */
 export default function Account() {
   const { user, has, signOut } = useSession();
+  const [bio, setBio] = useState<string | null>(null);
+  const [bioOn, setBioOn] = useState(false);
+  useFocusEffect(useCallback(() => {
+    if (!user) return;
+    biometricInfo().then((b) => setBio(b.available ? b.label.replace(/^./, (x) => x.toUpperCase()) : null));
+    biometricsOn(user.email).then(setBioOn);
+  }, [user]));
   const { c, side } = useSide();
   const approval = useGet<{ state: { tradingRoles: { role: string; mayTrade: boolean }[] } }>(['verification'], user && !has('admin') ? '/api/account/verification' : null);
   const wallet = useGet<{ wallet: { balance: number } }>(['wallet'], user && !has('admin') ? '/api/wallet' : null);
   if (!user) return <SignInPrompt title="Your account" body="Sign in to shop, book and run your business on Closebuy." />;
 
   const go = (path: string) => () => router.push(path as never);
+  // Fingerprint / Face ID: turning it on goes through the PIN screen (it needs the PIN to save it).
+  const toggleBio = () => {
+    if (!bioOn) return router.push('/pin-setup');
+    Alert.alert(`Turn off ${bio} sign-in?`, 'You’ll sign in with your PIN instead.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Turn off', style: 'destructive', onPress: () => void disableBiometrics(user.email).then(() => setBioOn(false)) },
+    ]);
+  };
   const confirmSignOut = () => {
     if (Platform.OS === 'web') return void signOut();
     Alert.alert('Sign out?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+    ]);
+  };
+  // The first screen lists every account used on this phone: pick one, or add another.
+  const switchAccount = () => {
+    const go2 = async () => {
+      await signOut();
+      router.replace('/welcome');
+    };
+    if (Platform.OS === 'web') return void go2();
+    Alert.alert('Switch account?', `You’ll be signed out of ${user.email}, then you can pick or add another account.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Switch', onPress: () => void go2() },
     ]);
   };
   const open = (path: string) => () => WebBrowser.openBrowserAsync(`${API_URL}${path}`);
@@ -111,7 +140,14 @@ export default function Account() {
     if (grow.length && !branch) groups.push({ label: 'Grow with Closebuy', items: grow });
   }
   if (!has('admin')) groups.push({ items: [{ icon: Compass, label: 'App tour', onPress: () => { router.navigate('/'); replayTour(); } }] });
-  groups.push({ items: [{ icon: LogOut, label: 'Sign Out', onPress: confirmSignOut }] });
+  groups.push({
+    label: 'Sign-in',
+    items: [
+      { icon: KeyRound, label: 'Sign-in PIN', onPress: go('/pin-setup') },
+      ...(bio ? [{ icon: Fingerprint, label: bioOn ? `${bio} sign-in: on` : `Use ${bio} to sign in`, onPress: toggleBio }] : []),
+    ],
+  });
+  groups.push({ items: [{ icon: Users, label: 'Switch account', onPress: switchAccount }, { icon: LogOut, label: 'Sign Out', onPress: confirmSignOut }] });
 
   const roleLabel = has('admin') ? 'Admin' : 'Customer';
 

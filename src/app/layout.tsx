@@ -10,6 +10,7 @@ import { ServiceWorkerRegister } from '@/components/analytics/ServiceWorkerRegis
 import { ErrorTracking } from '@/components/monitoring/ErrorTracking';
 import { DeviceLocation } from '@/components/layout/DeviceLocation';
 import { SupportChatWidget } from '@/components/support/SupportChatWidget';
+import { PinGate } from '@/components/auth/PinGate';
 
 // Removed geistSans and geistMono initializations
 
@@ -35,6 +36,7 @@ export default function RootLayout({
             <DeviceLocation />
             {children}
             <SupportChatWidget />
+            <PinGate />
             <Toaster />
           </CartProvider>
         </AuthProvider>

@@ -45,7 +45,7 @@ export function SocialButtons({ onDone, label = 'continue' }: { onDone: () => vo
   const finish = async (provider: 'google' | 'apple', idToken: string, name?: string) => {
     setBusy(true);
     setErr(null);
-    rememberChoice(true); // signing in with Google/Apple keeps you signed in, like the app
+    rememberChoice(false); // never kept: the session ends when the browser closes (sign in on every visit)
     const r = await signIn('social', { provider, idToken, name: name ?? '', redirect: false });
     if (r?.error) {
       setBusy(false);

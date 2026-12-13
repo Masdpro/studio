@@ -11,9 +11,12 @@ export async function GET() {
   return NextResponse.json({ services });
 }
 
-/** Adds a service. */
+/**
+ * Adds a service. Allowed while the business is still being verified, so it can get set up; customers only
+ * see (and can only book) a provider once Closebuy has approved it.
+ */
 export async function POST(request: Request) {
-  const v = await providerOr401({ trading: true });
+  const v = await providerOr401();
   if ('res' in v) return v.res;
   try {
     return NextResponse.json({ service: { ...createService(v.id, (await readJson(request)) as any), portfolio: [] } }, { status: 201 });

@@ -34,6 +34,13 @@ export function useAuth() {
     }
   };
 
+  /** Website PIN sign-in, step 2: the attempt id and the emailed code (step 1 is /api/auth/pin-login). */
+  const signInWithPinCode = async (challenge: string, code: string, remember = false) => {
+    rememberChoice(remember);
+    const result = await nextAuthSignIn('pin-code', { challenge, code, redirect: false });
+    if (result?.error) throw new Error(result.error.startsWith('That') || result.error.startsWith('This') ? result.error : 'That code isn’t right or has expired. Check the latest email.');
+  };
+
   /**
    * Creates the account but does NOT sign in: the user must confirm their email first.
    * For a vendor / agent sign-up with an email that already has an account (and its correct
@@ -73,6 +80,7 @@ export function useAuth() {
     refresh: () => update(),
     loading: status === 'loading',
     signIn,
+    signInWithPinCode,
     signUp,
     signOut,
   };

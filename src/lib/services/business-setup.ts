@@ -40,20 +40,22 @@ export function businessSetup(userId: string, kind: TradingRole): BusinessSetup 
   if (kind === 'vendor') {
     const count = db.select({ n: sql<number>`count(*)` }).from(products).where(eq(products.vendorId, userId)).get()?.n ?? 0;
     const v = db.select({ lat: vendors.latitude }).from(vendors).where(eq(vendors.id, userId)).get();
+    // Products can only be uploaded once the store is approved, so approval comes before the inventory.
     steps = [
-      { id: 'inventory', label: 'Upload your inventory', detail: 'Pick items from ready-made lists, or add your own with photos and prices', done: count > 0 },
-      { id: 'pin', label: 'Drop your shop pin', detail: 'So buyers near you find you first', done: v?.lat != null },
       verify,
+      { id: 'pin', label: 'Drop your shop pin', detail: 'So buyers near you find you first', done: v?.lat != null },
       approval,
+      { id: 'inventory', label: 'Upload your inventory', detail: 'Pick items from ready-made lists, or add your own with photos and prices', done: count > 0 },
       bank,
     ];
   } else if (kind === 'provider') {
     const count = db.select({ n: sql<number>`count(*)` }).from(services).where(eq(services.providerId, userId)).get()?.n ?? 0;
     const hours = !!db.select({ p: serviceSettings.providerId }).from(serviceSettings).where(eq(serviceSettings.providerId, userId)).get();
+    // Services can be added while the documents are reviewed; customers only see them once approved.
     steps = [
-      { id: 'service', label: 'Add your first service', detail: 'Name, price and how long it takes, with photos of your work', done: count > 0 },
-      { id: 'hours', label: 'Set your hours', detail: 'Customers only see times you’re free', done: hours },
       verify,
+      { id: 'service', label: 'Add your first service', detail: approved ? 'Name, price and how long it takes, with photos of your work' : 'Name, price and how long it takes, with photos. Customers see it once you’re approved.', done: count > 0 },
+      { id: 'hours', label: 'Set your hours', detail: 'Customers only see times you’re free', done: hours },
       approval,
       bank,
     ];

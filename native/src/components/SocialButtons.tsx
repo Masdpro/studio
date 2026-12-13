@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Row, Txt } from '@/components/ui';
+import { A } from '@/components/auth-ui';
 import { api } from '@/lib/api';
 import { finishGoogle, startGoogle } from '@/lib/google-auth';
 import { GoogleCredential } from '../../modules/google-credential';
@@ -14,9 +15,9 @@ type Config = { google: string | null; apple: { webClientId: string | null } | n
 
 let configCache: Config | null = null;
 
-function GoogleG() {
+export function GoogleG({ size = 18 }: { size?: number }) {
   return (
-    <Svg width={18} height={18} viewBox="0 0 48 48">
+    <Svg width={size} height={size} viewBox="0 0 48 48">
       <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
       <Path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
       <Path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
@@ -26,12 +27,11 @@ function GoogleG() {
 }
 
 /**
- * "Continue with Google" (Android) and "Continue with Apple" (iPhone): one tap signs in, or creates a customer
- * account. A new account goes on to the delivery-location step; an existing one goes home. Each button shows
- * only once it is set up on the server.
+ * Google (Android) and Apple (iPhone) sign-in: one tap signs in, or creates a customer account. A new account
+ * goes on to the "how will you use Closebuy" step; an existing one goes home. Each shows only once it is set up
+ * on the server.
  */
-export function SocialButtons({ onError, after }: { onError?: (message: string | null) => void; after?: (created: boolean) => string }) {
-  const c = useColors('shop');
+export function useSocialSignIn({ onError, after }: { onError?: (message: string | null) => void; after?: (created: boolean) => string } = {}) {
   const { signInWithSocial, exchangeCode } = useSession();
   const [config, setConfig] = useState<Config | null>(configCache);
   const [appleOk, setAppleOk] = useState(false);
@@ -92,6 +92,16 @@ export function SocialButtons({ onError, after }: { onError?: (message: string |
 
   const showGoogle = Platform.OS !== 'web' && !!config?.google;
   const showApple = Platform.OS === 'ios' && appleOk && !!config?.apple;
+  return { withGoogle, withApple, busy, showGoogle, showApple };
+}
+
+/**
+ * "Continue with Google" (Android) and "Continue with Apple" (iPhone) as full-width buttons, for the
+ * create-account screen.
+ */
+export function SocialButtons(props: { onError?: (message: string | null) => void; after?: (created: boolean) => string }) {
+  const c = useColors('shop');
+  const { withGoogle, withApple, busy, showGoogle, showApple } = useSocialSignIn(props);
   if (!showGoogle && !showApple) return null;
 
   const btn = (key: 'google', label: string, icon: React.ReactNode, dark: boolean, onPress: () => void) => (
@@ -147,3 +157,50 @@ export function OrEmail() {
   );
 }
 
+
+/** The Apple logo, in the text colour. */
+export function AppleMark({ size = 18 }: { size?: number }) {
+  return <AppleLogo size={size} color={A.text} />;
+}
+
+function AppleLogo({ size = 22, color = '#000' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path fill={color} d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+    </Svg>
+  );
+}
+
+/**
+ * Google and Apple as round logo buttons under the email sign-in, the way most big apps show them. Hidden
+ * when neither is available on this phone.
+ */
+export function SocialIcons(props: { onError?: (message: string | null) => void; after?: (created: boolean) => string; label?: string }) {
+  const { withGoogle, withApple, busy, showGoogle, showApple } = useSocialSignIn(props);
+  if (!showGoogle && !showApple) return null;
+  const circle = (key: 'google' | 'apple', name: string, icon: React.ReactNode, onPress: () => void) => (
+    <Pressable
+      key={key}
+      accessibilityRole="button"
+      accessibilityLabel={`Continue with ${name}`}
+      disabled={!!busy}
+      onPress={onPress}
+      style={({ pressed }) => ({ width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: A.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: pressed || (busy && busy !== key) ? 0.6 : 1 })}
+    >
+      {busy === key ? <ActivityIndicator color={A.text} /> : icon}
+    </Pressable>
+  );
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Row gap={12} style={{ marginTop: 28, marginBottom: 20, alignSelf: 'stretch' }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: A.line }} />
+        <Txt size={14} color={A.muted}>{props.label ?? 'or continue with'}</Txt>
+        <View style={{ flex: 1, height: 1, backgroundColor: A.line }} />
+      </Row>
+      <Row gap={16}>
+        {showGoogle ? circle('google', 'Google', <GoogleG size={24} />, withGoogle) : null}
+        {showApple ? circle('apple', 'Apple', <AppleLogo size={26} color={A.text} />, withApple) : null}
+      </Row>
+    </View>
+  );
+}

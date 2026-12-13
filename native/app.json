@@ -71,7 +71,13 @@
         }
       ],
       "expo-apple-authentication",
-      "./plugins/with-release-signing"
+      "./plugins/with-release-signing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Closebuy to use Face ID to sign you in."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

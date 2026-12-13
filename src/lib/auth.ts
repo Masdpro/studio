@@ -1,4 +1,5 @@
 import { getUserRoles, getDisplayName, ownBusinessId } from '@/lib/roles';
+import { finishWebPinLogin, WebPinError } from '@/lib/services/web-pin-login';
 
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
@@ -60,6 +61,19 @@ export const authOptions: NextAuthOptions = {
         const h = (req?.headers ?? {}) as Record<string, string | undefined>;
         const ip = (h['fly-client-ip'] || (h['x-forwarded-for'] ?? '').split(',')[0] || h['x-real-ip'] || 'unknown').trim() || 'unknown';
         return checkCredentials(credentials.email, credentials.password, ip);
+      },
+    }),
+    // Website PIN sign-in, step 2: the attempt id from /api/auth/pin-login and the emailed code.
+    CredentialsProvider({
+      id: 'pin-code',
+      name: 'PIN and emailed code',
+      credentials: { challenge: { type: 'text' }, code: { type: 'text' } },
+      async authorize(credentials) {
+        try {
+          return finishWebPinLogin(credentials?.challenge, credentials?.code);
+        } catch (err) {
+          throw new Error(err instanceof WebPinError ? err.message : 'Could not sign in. Try again.');
+        }
       },
     }),
     // Google / Apple: the sign-in screen passes the provider's ID token, checked in social-auth.
