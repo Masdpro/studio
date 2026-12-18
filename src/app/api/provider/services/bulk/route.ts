@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { bookingErrorResponse, providerOr401, readJson } from '@/lib/booking-api';
 import { BookingError, createService, listServices } from '@/lib/services/bookings';
-import { tradingBlockReason } from '@/lib/verification';
+import { listingsHidden } from '@/lib/verification';
 
 const MAX = 30;
 
 /**
  * Quick add: POST { services: [{ name, description, price, priceFrom, durationMin, location, callOutFee }] }
- * adds several services at once. Allowed once the identity documents are in; customers see them after approval.
+ * adds several services at once. Allowed at any stage; before approval they're saved hidden.
  * Ones already on the list (same name) are skipped. All are saved together, or none if one is wrong.
  */
 export async function POST(request: Request) {
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     have.add(key);
     return true;
   });
+  const hidden = listingsHidden(v.id, 'provider');
   try {
     // One transaction: a mistake in any of them saves none (createService is synchronous).
     const created = db.transaction(() => fresh.map((s) => {
@@ -37,13 +38,14 @@ export async function POST(request: Request) {
           durationMin: Number(s.durationMin),
           location: s.location as 'shop' | 'home' | 'either',
           callOutFee: s.callOutFee === undefined ? undefined : (s.callOutFee as number | null),
+          paused: hidden,
         });
       } catch (err) {
         if (err instanceof BookingError) throw new BookingError(`${name}: ${err.message}`);
         throw err;
       }
     }));
-    return NextResponse.json({ created: created.length, skipped: services.length - fresh.length, live: !tradingBlockReason(v.id, 'provider') }, { status: 201 });
+    return NextResponse.json({ created: created.length, skipped: services.length - fresh.length, live: !hidden, hidden }, { status: 201 });
   } catch (err) {
     return bookingErrorResponse(err);
   }

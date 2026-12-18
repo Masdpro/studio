@@ -9,6 +9,7 @@ import { confirmAsk } from '@/lib/confirm';
 import { duration } from '@/lib/format';
 import { pickPhoto } from '@/lib/pick';
 import { useGet } from '@/lib/query';
+import { useRoleApproval } from '@/lib/business';
 import { useColors } from '@/lib/side';
 import { radius } from '@/lib/theme';
 import type { ProService } from '@/lib/types';
@@ -38,6 +39,9 @@ export default function EditService() {
   const checks = useFieldChecks<'name' | 'description' | 'price' | 'fee'>(// Same limits as the server.
  SERVICE_RULES);
   const [paused, setPaused] = useState(false);
+  // A hidden service can't be shown to customers until the business is approved.
+  const approval = useRoleApproval('provider');
+  const locked = !!s?.paused && !!approval && !approval.mayTrade;
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -136,8 +140,8 @@ export default function EditService() {
       {where !== 'shop' ? <Field side="book" label="Call-out fee for home visits (₦)" {...checks.input('fee', fee, (t) => setFee(t.replace(/[^\d.]/g, '')))} keyboardType="decimal-pad" /> : null}
       {!isNew ? (
         <Row style={{ justifyContent: 'space-between', marginBottom: 14 }}>
-          <Txt side="book" style={{ flex: 1 }}>Paused (hidden from customers)</Txt>
-          <Switch value={paused} onValueChange={setPaused} />
+          <Txt side="book" style={{ flex: 1 }}>{locked ? 'Hidden until you’re approved' : 'Paused (hidden from customers)'}</Txt>
+          <Switch value={paused} onValueChange={setPaused} disabled={locked} />
         </Row>
       ) : null}
       {!isNew && s ? (

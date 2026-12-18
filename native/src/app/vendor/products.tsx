@@ -7,6 +7,7 @@ import { priceOf } from '@/components/cards';
 import { Button, Card, Chip, Empty, ErrorNote, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useGet } from '@/lib/query';
+import { useRoleApproval } from '@/lib/business';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 import { font, naira, palettes, radius } from '@/lib/theme';
@@ -30,6 +31,9 @@ export default function VendorProducts() {
   const c = useColors('shop');
   const { has } = useSession();
   const isBranch = has('branch') && !has('vendor');
+  // Until the store is approved, products are saved hidden and can't be shown (branches belong to approved stores).
+  const approval = useRoleApproval('vendor');
+  const hidden = !isBranch && !!approval && !approval.mayTrade;
   const qc = useQueryClient();
   const q = useGet<{ products: Product[] }>(['vendor-products'], '/api/vendor/products');
   const stock = useGet<Overview>(['vendor-restock'], '/api/vendor/stock');
@@ -103,6 +107,12 @@ export default function VendorProducts() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12, flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
         {FILTERS.map((f) => <Chip side="shop" key={f.id} label={`${f.label}${counts[f.id] ? ` · ${counts[f.id]}` : ''}`} active={filter === f.id} onPress={() => setFilter(f.id)} />)}
       </ScrollView>
+      {hidden ? (
+        <Card side="shop" style={{ marginBottom: 12 }}>
+          <Txt side="shop" weight="700">Hidden until your store is approved</Txt>
+          <Txt side="shop" size={13} muted style={{ marginTop: 4 }}>Add as many products as you like now. Buyers can’t see them yet; once Closebuy approves your store, you can show them.</Txt>
+        </Card>
+      ) : null}
       <ErrorNote error={err ? new Error(err) : q.error} />
       {q.isLoading ? <Loading side="shop" /> : null}
       {q.data && !list.length ? <Empty title={products.length ? 'No products here' : 'No products yet'} body={products.length ? undefined : 'Add your first product, or use Quick add to pick from common items.'} /> : null}
@@ -117,7 +127,7 @@ export default function VendorProducts() {
                   <Txt side="shop" weight="700" numberOfLines={1}>{p.name}</Txt>
                   <Txt side="shop" size={13}>{naira(priceOf(p))}</Txt>
                   <Row style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                    {p.paused ? <Pill label="Paused" /> : p.stock === 0 ? <Pill label="Sold out" tone="bad" /> : <Pill label="Live" tone="good" />}
+                    {p.paused ? <Pill label={hidden ? 'Hidden until approved' : 'Paused'} /> : p.stock === 0 ? <Pill label="Sold out" tone="bad" /> : <Pill label="Live" tone="good" />}
                     {low && p.stock !== 0 ? <Pill label="Low stock" tone="warn" /> : null}
                     {p.isAwoof ? <Pill label="Awoof" tone="warn" /> : null}
                   </Row>
@@ -146,7 +156,7 @@ export default function VendorProducts() {
                 <Button side="shop" small kind="ghost" title={p.stock == null ? 'Track' : 'Stock'} icon={<PackageCheck color={c.text} size={14} />} onPress={() => router.push(`/vendor/stock/${p.id}${p.stock == null ? '?track=1' : ''}`)} />
               </Row>
               <Row gap={8} style={{ marginTop: 8 }}>
-                <Button side="shop" small kind="secondary" title={p.paused ? 'Resume' : 'Pause'} disabled={busy === p.id} onPress={() => act(p, p.paused ? 'resume' : 'pause')} style={{ flex: 1 }} />
+                <Button side="shop" small kind="secondary" title={p.paused ? (hidden ? 'Hidden' : 'Resume') : 'Pause'} disabled={busy === p.id || (p.paused && hidden)} onPress={() => act(p, p.paused ? 'resume' : 'pause')} style={{ flex: 1 }} />
                 {p.stock !== 0 ? <Button side="shop" small kind="secondary" title="Mark sold out" disabled={busy === p.id} onPress={() => act(p, 'sold_out')} style={{ flex: 1 }} /> : <Button side="shop" small kind="secondary" title="Restock" onPress={() => router.push(`/vendor/stock/${p.id}`)} style={{ flex: 1 }} />}
               </Row>
             </Card>

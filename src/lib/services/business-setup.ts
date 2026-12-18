@@ -40,14 +40,14 @@ export function businessSetup(userId: string, kind: TradingRole): BusinessSetup 
   if (kind === 'vendor') {
     const count = db.select({ n: sql<number>`count(*)` }).from(products).where(eq(products.vendorId, userId)).get()?.n ?? 0;
     const v = db.select({ lat: vendors.latitude }).from(vendors).where(eq(vendors.id, userId)).get();
-    // Products can be uploaded once the documents are in, while they're reviewed; buyers see them once approved.
+    // Products can be uploaded at any stage; they're saved hidden until the store is approved.
     steps = [
       verify,
       { id: 'pin', label: 'Drop your shop pin', detail: 'So buyers near you find you first', done: v?.lat != null },
       {
         id: 'inventory',
         label: 'Upload your inventory',
-        detail: approved ? 'Pick items from ready-made lists, or add your own with photos and prices' : 'Pick items from ready-made lists, or add your own with photos and prices. Buyers see them once you’re approved.',
+        detail: approved ? 'Pick items from ready-made lists, or add your own with photos and prices' : 'Pick items from ready-made lists, or add your own with photos and prices. They stay hidden from buyers until you’re approved.',
         done: count > 0,
       },
       approval,
@@ -56,10 +56,10 @@ export function businessSetup(userId: string, kind: TradingRole): BusinessSetup 
   } else if (kind === 'provider') {
     const count = db.select({ n: sql<number>`count(*)` }).from(services).where(eq(services.providerId, userId)).get()?.n ?? 0;
     const hours = !!db.select({ p: serviceSettings.providerId }).from(serviceSettings).where(eq(serviceSettings.providerId, userId)).get();
-    // Services can be added while the documents are reviewed; customers only see them once approved.
+    // Services can be added at any stage; they're saved hidden until the business is approved.
     steps = [
       verify,
-      { id: 'service', label: 'Add your first service', detail: approved ? 'Name, price and how long it takes, with photos of your work' : 'Name, price and how long it takes, with photos. Customers see it once you’re approved.', done: count > 0 },
+      { id: 'service', label: 'Add your first service', detail: approved ? 'Name, price and how long it takes, with photos of your work' : 'Name, price and how long it takes, with photos. It stays hidden from customers until you’re approved.', done: count > 0 },
       { id: 'hours', label: 'Set your hours', detail: 'Customers only see times you’re free', done: hours },
       approval,
       bank,

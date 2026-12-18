@@ -97,7 +97,7 @@ export default function QuickAddServices() {
       await qc.invalidateQueries({ queryKey: ['pro-services'] });
       tell(
         `${d.created} service${d.created === 1 ? '' : 's'} added`,
-        [d.skipped ? `${d.skipped} you already had were skipped.` : '', d.live ? 'Customers can book them now. Add photos of your work to each one.' : 'Customers see them once you’re approved. Meanwhile, add photos of your work to each one.'].filter(Boolean).join(' '),
+        [d.skipped ? `${d.skipped} you already had were skipped.` : '', d.live ? 'Customers can book them now. Add photos of your work to each one.' : 'They’re hidden from customers until you’re approved; you can show them after that. Meanwhile, add photos of your work to each one.'].filter(Boolean).join(' '),
       );
       router.replace('/pro/services');
     } catch (e: any) {

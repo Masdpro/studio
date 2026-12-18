@@ -75,7 +75,7 @@ export function QuickAddServices({ open, onOpenChange, existing, onAdded }: { op
       if (!res.ok) throw new Error(d.error ?? 'Could not add the services.');
       toast({
         title: `${d.created} service${d.created === 1 ? '' : 's'} added`,
-        description: [d.skipped ? `${d.skipped} you already had were skipped.` : '', d.live ? 'Customers can book them now.' : 'Customers see them once you’re approved.', 'Add photos of your work to each one.'].filter(Boolean).join(' '),
+        description: [d.skipped ? `${d.skipped} you already had were skipped.` : '', d.live ? 'Customers can book them now.' : 'They’re hidden from customers until you’re approved; you can show them after that.', 'Add photos of your work to each one.'].filter(Boolean).join(' '),
       });
       onOpenChange(false);
       onAdded();

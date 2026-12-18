@@ -135,7 +135,7 @@ export default function QuickAdd() {
       const done = new Set(ready.map((p) => p.key));
       const left = picked.filter((p) => !done.has(p.key));
       await Promise.all([qc.invalidateQueries({ queryKey: ['vendor-products'] }), qc.invalidateQueries({ queryKey: ['catalog'] })]);
-      tell(`${d.created} product${d.created === 1 ? '' : 's'} listed`, left.length ? `${left.length} still need a price or photo.` : d.live === false ? 'Buyers will see them once your store is approved.' : 'They are now live in your shop.');
+      tell(`${d.created} product${d.created === 1 ? '' : 's'} listed`, left.length ? `${left.length} still need a price or photo.` : d.live === false ? 'They’re hidden from buyers until your store is approved; you can show them after that.' : 'They are now live in your shop.');
       setPicked(left);
       if (!left.length) router.back();
     } catch (e: any) {

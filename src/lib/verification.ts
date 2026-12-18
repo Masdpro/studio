@@ -346,18 +346,24 @@ export function tradingBlockReason(userId: string, role?: TradingRole): string |
 }
 
 /**
- * Whether this account may list products (vendor) or services (provider) yet: once its identity documents are
- * in, even while they're reviewed. Customers only see the listings after approval. Null when allowed.
+ * Whether this account may add listings: products (vendor) or services (provider). Any registered vendor or provider
+ * may, at any stage of verification, so they can set up while they're checked; listings added before approval are
+ * saved hidden (see `listingsHidden`). Null when allowed.
  */
 export function listingBlockReason(userId: string, role: TradingRole): string | null {
   const s = getVerificationState(userId);
   if (!s) return 'Account not found.';
-  const r = s.tradingRoles.find((t) => t.role === role);
-  if (!r) return `This account is not registered as a ${ROLE_LABELS[role].toLowerCase()}.`;
-  if (r.mayTrade || r.documentsComplete) return null;
-  if (r.approvalStatus === 'rejected') return `Your ${r.label.toLowerCase()} profile was not approved. Open Account verification to see why and re-submit.`;
-  return 'Verify your identity first: add your documents in Account verification. You can then add listings while we review them; customers see them once you’re approved.';
+  if (!s.tradingRoles.some((t) => t.role === role)) return `This account is not registered as a ${ROLE_LABELS[role].toLowerCase()}.`;
+  return null;
 }
+
+/** True while this role isn't approved yet: its new listings are saved hidden, and hidden ones can't be shown. */
+export function listingsHidden(userId: string, role: TradingRole): boolean {
+  return tradingBlockReason(userId, role) !== null;
+}
+
+/** Why a hidden listing can't be shown to customers yet. */
+export const SHOW_BLOCKED_MESSAGE = 'Your listings stay hidden until your account is verified and approved. You can show them to customers after that.';
 
 const RESET_TTL_MS = 60 * 60 * 1000;
 

@@ -60,6 +60,8 @@ async function send(url: string, method: string, body?: unknown) {
 export default function ProviderServicesPage() {
   // Services can be added once the identity check is done (customers see them after approval).
   const listing = useRequireListing('provider', '/provider/dashboard');
+  // Until the business is approved, services are saved hidden and can't be shown.
+  const hidden = listing.loaded && !listing.mayTrade;
   const router = useRouter();
   const { toast } = useToast();
   const [services, setServices] = useState<Service[] | null>(null);
@@ -113,6 +115,12 @@ export default function ProviderServicesPage() {
         <h1 className="text-2xl font-bold">Your services</h1>
         <Button variant="outline" size="sm" asChild><Link href="/provider/bookings"><CalendarCheck className="mr-1.5 h-4 w-4" />Bookings</Link></Button>
       </div>
+      {hidden && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <p className="font-medium">Your services are hidden until you’re approved</p>
+          <p className="mt-1">Add your services now. Customers can’t see or book them yet; once Closebuy approves your business, you can show them.</p>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">Services are booked for a time, not bought. Customers pay when they book; you&apos;re paid when they give you their code at the end of the job.</p>
 
       <Card>
@@ -130,7 +138,7 @@ export default function ProviderServicesPage() {
           {services.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
               <div className="min-w-0">
-                <p className="truncate font-medium">{s.name} {s.paused && <Badge variant="outline" className="ml-1">Paused</Badge>}</p>
+                <p className="truncate font-medium">{s.name} {s.paused && <Badge variant="outline" className="ml-1">{hidden ? 'Hidden until approved' : 'Paused'}</Badge>}</p>
                 <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                   <span>{s.priceFrom ? 'from ' : ''}{naira(s.price)}</span>
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{durationLabel(s.durationMin)}</span>
@@ -142,7 +150,7 @@ export default function ProviderServicesPage() {
                 <Button size="sm" variant="outline" className="h-8" onClick={() => setPortfolioOf(s.id)} aria-label={`Portfolio for ${s.name}`}>
                   <Images className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">Portfolio</span><span className="ml-1 text-xs text-muted-foreground">{s.portfolio.length}</span>
                 </Button>
-                <Switch checked={!s.paused} onCheckedChange={() => togglePause(s)} aria-label={s.paused ? `Resume ${s.name}` : `Pause ${s.name}`} />
+                <Switch checked={!s.paused} disabled={hidden && s.paused} onCheckedChange={() => togglePause(s)} aria-label={s.paused ? `Resume ${s.name}` : `Pause ${s.name}`} />
                 <Button size="icon" variant="ghost" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}><Pencil className="h-4 w-4" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => remove(s)} aria-label={`Remove ${s.name}`}><Trash2 className="h-4 w-4" /></Button>
               </div>

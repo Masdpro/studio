@@ -14,7 +14,7 @@ export async function signedInId(): Promise<string | null> {
 
 /**
  * The signed-in service provider's id, or a response to send back. Set `trading` for actions that need an
- * approved provider, `listing` for adding services (allowed once the identity documents are in).
+ * approved provider, `listing` for adding services (any registered provider; saved hidden until approval).
  */
 export async function providerOr401(opts: { trading?: boolean; listing?: boolean } = {}): Promise<{ id: string } | { res: NextResponse }> {
   const id = await signedInId();

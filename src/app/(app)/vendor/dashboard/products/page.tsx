@@ -10,7 +10,7 @@ import { StockManager } from '@/components/vendor/StockManager';
 import { EditProductDialog } from '@/components/vendor/EditProductDialog';
 import type { Product } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { PackagePlus, PackageSearch, Loader2 } from 'lucide-react';
+import { PackagePlus, PackageSearch, Loader2, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
@@ -21,6 +21,8 @@ export default function VendorProductManagementPage() {
   const { user, role, roles, loading: authLoading } = useAuth();
   // Products can be added once the identity check is done; customers see them after approval.
   const listing = useRequireListing('vendor', '/vendor/dashboard');
+  // Until the store is approved, products are saved hidden and can't be shown (branch accounts belong to approved stores).
+  const hidden = roles.includes('vendor') && listing.loaded && !listing.mayTrade;
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -60,8 +62,9 @@ export default function VendorProductManagementPage() {
       body: JSON.stringify(payload),
     });
     if (res.ok) {
+      const { hidden } = await res.json().catch(() => ({}));
       await fetchProducts();
-      toast({ title: 'Product added!', description: `${newProductData.name} is now listed.` });
+      toast({ title: 'Product added!', description: hidden ? `${newProductData.name}: ${'Saved, but hidden from buyers until your store is approved. You can show your products once it is.'}` : `${newProductData.name} is now listed.` });
     } else {
       const { error } = await res.json().catch(() => ({}));
       toast({ title: 'Failed to add product', description: error, variant: 'destructive' });
@@ -104,6 +107,12 @@ export default function VendorProductManagementPage() {
 
   return (
     <div className="container mx-auto py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+      {hidden && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 lg:col-span-3 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <p className="flex items-center gap-2 font-medium"><EyeOff className="h-4 w-4 shrink-0" /> Your products are hidden until your store is approved</p>
+          <p className="mt-1">Add as many as you like now. Buyers can’t see them yet; once Closebuy approves your store, you can show them.</p>
+        </div>
+      )}
       <div className="min-w-0 lg:col-span-1">
         <Card>
           <CardHeader>
@@ -142,7 +151,7 @@ export default function VendorProductManagementPage() {
           </CardHeader>
           <CardContent>
             <Suspense fallback={null}>
-              <StockManager products={products} onChanged={fetchProducts} onEdit={handleEditProduct} onDelete={handleDeleteProduct} />
+              <StockManager products={products} onChanged={fetchProducts} onEdit={handleEditProduct} onDelete={handleDeleteProduct} hiddenUntilApproved={hidden} />
             </Suspense>
           </CardContent>
         </Card>

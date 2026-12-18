@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { userHasRole } from '@/lib/roles';
-import { listingBlockReason, tradingBlockReason } from '@/lib/verification';
+import { listingBlockReason, listingsHidden } from '@/lib/verification';
 import { createProduct } from '@/lib/services/products';
 import { isProductPhoto } from '@/lib/product-media';
 
@@ -40,9 +40,11 @@ export async function POST(request: Request) {
     });
   }
 
+  // Before approval they're saved hidden; the vendor can show them once the store is approved.
+  const hidden = listingsHidden(id, 'vendor');
   for (const p of clean) {
-    await createProduct({ ...p, vendorId: id, aiHint: p.category.toLowerCase().split(' ').slice(0, 2).join(' ') || 'product' } as any);
+    await createProduct({ ...p, paused: hidden, vendorId: id, aiHint: p.category.toLowerCase().split(' ').slice(0, 2).join(' ') || 'product' } as any);
   }
-  // `live`: whether buyers can see them yet (only once the store is approved).
-  return NextResponse.json({ ok: true, created: clean.length, live: !tradingBlockReason(id, 'vendor') }, { status: 201 });
+  // `live`: whether buyers can see them now (`hidden` until the store is approved).
+  return NextResponse.json({ ok: true, created: clean.length, live: !hidden, hidden }, { status: 201 });
 }

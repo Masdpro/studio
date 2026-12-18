@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getBranchForUser, userHasRole } from '@/lib/roles';
 import { createProduct, getMainProductsByVendor, getProductsByBranch } from '@/lib/services/products';
-import { listingBlockReason } from '@/lib/verification';
+import { listingBlockReason, listingsHidden } from '@/lib/verification';
 import { isProductPhoto } from '@/lib/product-media';
 
 /** Lists the signed-in vendor's products (or, for a branch account, that branch's own products). */
@@ -39,11 +39,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Add a photo of the product.' }, { status: 400 });
   }
 
+  const vendorId = branch ? branch.vendorId : id;
+  // Before approval the product is saved hidden; it can be shown to buyers once the store is approved.
+  const hidden = listingsHidden(vendorId, 'vendor');
   const productId = await createProduct({
     description: '',
     ...data,
-    vendorId: branch ? branch.vendorId : id,
+    paused: hidden || !!data.paused,
+    vendorId,
     branchId: branch ? branch.id : undefined,
   });
-  return NextResponse.json({ id: productId }, { status: 201 });
+  return NextResponse.json({ id: productId, hidden }, { status: 201 });
 }

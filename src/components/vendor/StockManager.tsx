@@ -37,8 +37,11 @@ export function StockManager({
   onChanged,
   onEdit,
   onDelete,
+  hiddenUntilApproved = false,
 }: {
   products: Product[];
+  /** The store isn't approved yet: products stay hidden and can't be shown to shoppers. */
+  hiddenUntilApproved?: boolean;
   onChanged: () => void;
   onEdit: (p: Product) => void;
   onDelete: (id: string) => void;
@@ -149,6 +152,7 @@ export function StockManager({
 
   function statusBadge(p: Product) {
     const low = (p.lowStockAt ?? overview?.defaultLowStock ?? 5);
+    if (p.paused && hiddenUntilApproved) return <Badge variant="secondary" className="gap-1"><EyeOff className="h-3 w-3" /> Hidden until approved</Badge>;
     if (p.paused) return <Badge variant="secondary" className="gap-1"><EyeOff className="h-3 w-3" /> Paused</Badge>;
     if (p.stock === undefined) return <Badge variant="outline" className="font-normal text-muted-foreground">Not tracked</Badge>;
     if (p.stock === 0) return <Badge variant="destructive">Sold out</Badge>;
@@ -232,7 +236,7 @@ export function StockManager({
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => setStockFor({ product: p, startTracking: true })}><PackageCheck className="mr-2 h-4 w-4" /> Manage stock</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => onEdit(p)}><Edit className="mr-2 h-4 w-4" /> Edit details</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => act([p.id], p.paused ? 'resume' : 'pause')}>
+                        <DropdownMenuItem disabled={p.paused && hiddenUntilApproved} onClick={() => act([p.id], p.paused ? 'resume' : 'pause')}>
                           {p.paused ? <><Eye className="mr-2 h-4 w-4" /> Show to shoppers</> : <><EyeOff className="mr-2 h-4 w-4" /> Pause (hide)</>}
                         </DropdownMenuItem>
                         {p.stock !== 0 && <DropdownMenuItem onClick={() => act([p.id], 'sold_out')}><PackageX className="mr-2 h-4 w-4" /> Mark sold out</DropdownMenuItem>}
@@ -282,7 +286,7 @@ export function StockManager({
                     {p.stock === 0 && !p.paused && (
                       <Button size="sm" className={ACTION} onClick={() => setStockFor({ product: p, startTracking: true })}>Restock</Button>
                     )}
-                    {p.paused && (
+                    {p.paused && !hiddenUntilApproved && (
                       <Button size="sm" variant="outline" className={ACTION} disabled={busy === p.id} onClick={() => act([p.id], 'resume')}>
                         <Eye className="mr-1 h-4 w-4 shrink-0" /> <span className="truncate">Show again</span>
                       </Button>

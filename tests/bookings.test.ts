@@ -17,6 +17,7 @@ import { bookingMachine } from '@/lib/state-machines';
 import { isListedProvider, listServices } from '@/lib/services/bookings';
 const listServicesFor = (id: string) => listServices(id, { includePaused: true });
 import { listedProviders } from '@/lib/services/providers';
+import { setRoleApproval } from '@/lib/verification';
 import { GET as servicesApi } from '@/app/api/services/route';
 import { POST as bookApi } from '@/app/api/bookings/route';
 import { POST as providerAction } from '@/app/api/provider/bookings/[bookingId]/route';
@@ -272,18 +273,24 @@ describe('API', () => {
     expect((await providerAction(jsonRequest('POST', { action: 'cancel' }), params({ bookingId: booking.id }))).status).toBe(200);
   });
 
-  it('providers add services once their ID and selfie are in, but customers can\'t see or book them until approved', async () => {
+  it('providers add services at any stage; they stay hidden until approved and can only be shown after', async () => {
+    const { PATCH: editService } = await import('@/app/api/provider/services/[serviceId]/route');
     const v = makeProvider('pending');
     signInAs(v);
-    const svc = { name: 'Braids', price: 8000, durationMin: 120, location: 'shop' };
-    expect((await addService(jsonRequest('POST', svc))).status).toBe(403); // verify first
-    for (const kind of ['government_id', 'selfie']) {
-      db.insert(verificationDocuments).values({ id: `${kind}-${v}`, userId: v, kind, fileName: `${kind}.jpg`, contentType: 'image/jpeg', createdAt: new Date() } as any).run();
-    }
+    const svc = { name: 'Braids', price: 8000, durationMin: 120, location: 'shop', paused: false };
     const res = await addService(jsonRequest('POST', svc));
     expect(res.status).toBe(201);
+    const { service, hidden } = await res.json();
+    expect(hidden).toBe(true);
+    expect(service.paused).toBe(true);
     expect(isListedProvider(v)).toBe(false);
     expect(listedProviders().some((p) => p.id === v)).toBe(false);
+    const ctx = { params: Promise.resolve({ serviceId: service.id }) };
+    // Editing is fine; showing it is not, yet.
+    expect((await editService(jsonRequest('PATCH', { price: 9000, paused: true }), ctx)).status).toBe(200);
+    expect((await editService(jsonRequest('PATCH', { paused: false }), ctx)).status).toBe(403);
+    setRoleApproval(v, 'provider', 'approved', null);
+    expect((await editService(jsonRequest('PATCH', { paused: false }), ctx)).status).toBe(200);
   });
 
   it('the rules are written down as a state machine', () => {

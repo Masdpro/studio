@@ -72,7 +72,7 @@ export default function Account() {
   // don't have are offered under "Grow with Closebuy".
   const mayTrade = (role: string) => !!approval.data?.state.tradingRoles.find((r) => r.role === role)?.mayTrade;
   // Products and services can be listed once the identity documents are in (customers see them after approval).
-  const mayList = (role: string) => mayTrade(role) || !!approval.data?.state.tradingRoles.find((r) => r.role === role)?.documentsComplete;
+  const mayList = (role: string) => mayTrade(role) || !!approval.data?.state.tradingRoles.some((r) => r.role === role);
   const branch = has('branch');
   if (has('admin')) {
     groups.push({

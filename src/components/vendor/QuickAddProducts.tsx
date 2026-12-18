@@ -198,7 +198,7 @@ export function QuickAddProducts({ existingNames, onAdded }: { existingNames: st
       setPicked(left);
       toast({
         title: `${d.created} product${d.created === 1 ? '' : 's'} listed`,
-        description: left.length ? `${left.length} still need a price or photo.` : 'They are now live in your shop.',
+        description: left.length ? `${left.length} still need a price or photo.` : d.hidden ? 'Saved, but hidden from buyers until your store is approved. You can show your products once it is.' : 'They are now live in your shop.',
       });
       if (!left.length) setStep('items');
       onAdded();

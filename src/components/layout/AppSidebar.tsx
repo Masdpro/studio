@@ -115,7 +115,7 @@ export function useNavGroups(): NavGroup[] {
   const { state } = useTradingStatus();
   const roleMayTrade = (role: 'vendor' | 'delivery_agent' | 'provider') => !!state?.tradingRoles?.find((r) => r.role === role)?.mayTrade;
   // Products and services can be listed once the identity documents are in (customers see them after approval).
-  const roleMayList = (role: 'vendor' | 'provider') => roleMayTrade(role) || !!state?.tradingRoles?.find((r) => r.role === role)?.documentsComplete;
+  const roleMayList = (role: 'vendor' | 'provider') => roleMayTrade(role) || !!state?.tradingRoles?.some((r) => r.role === role);
 
   // Each role only sees its own menu. Customers (and visitors) also get the two ways to become a vendor or agent.
   let groups: NavGroup[] = [];
