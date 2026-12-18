@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, ChefHat, Clock, Dumbbell, GraduationCap, Home, MapPin, Scissors, Shirt, Smartphone, Sparkles, ThumbsUp, Zap } from 'lucide-react';
+import { Camera, Car, ChefHat, Clock, Dumbbell, GraduationCap, Home, MapPin, Scissors, Shirt, Smartphone, Sparkles, ThumbsUp, Wrench, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { lagosClock, naira } from '@/lib/booking-time';
 import { categoryLabel, hueFor, initials } from '@/lib/service-categories';
@@ -11,7 +11,7 @@ import { formatDistance } from '@/lib/shop-distance';
 export type { PublicProvider, PublicService };
 
 export const CATEGORY_ICON: Record<string, typeof Scissors> = {
-  beauty: Scissors, repairs: Smartphone, home: Home, tailoring: Shirt, events: ChefHat, fitness: Dumbbell, lessons: GraduationCap, photo: Camera, other: Sparkles,
+  beauty: Scissors, repairs: Smartphone, artisans: Wrench, auto: Car, home: Home, tailoring: Shirt, events: ChefHat, fitness: Dumbbell, lessons: GraduationCap, photo: Camera, other: Sparkles,
 };
 export const categoryIcon = (id: string) => CATEGORY_ICON[id] ?? Sparkles;
 

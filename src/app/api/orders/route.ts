@@ -19,7 +19,7 @@ import { createNotification } from '@/lib/services/notifications';
 import type { CartItem } from '@/lib/types';
 import { recordEvent } from '@/lib/services/events';
 import { getBranchById } from '@/lib/services/branches';
-import { getProductById, reserveStock, releaseStock, suspendedVendorIds } from '@/lib/services/products';
+import { getProductById, hiddenVendorIds, reserveStock, releaseStock } from '@/lib/services/products';
 import { availableFor, getStockRows, type StockLine } from '@/lib/services/stock';
 
 /** Returns orders relevant to the signed-in user, based on their role. */
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   const cleanItems: CartItem[] = [];
   // Nobody orders from their own business (their store or the store their branch login belongs to).
   const ownVendorId = ownBusinessId(session.user.id);
-  const suspended = suspendedVendorIds();
+  const suspended = hiddenVendorIds();
   const qtyByProduct = new Map<string, number>();
   for (const item of items) {
     const product = item?.productId ? await getProductById(String(item.productId)) : undefined;

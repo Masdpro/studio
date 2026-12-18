@@ -37,7 +37,7 @@ export default function Account() {
     biometricsOn(user.email).then(setBioOn);
   }, [user]));
   const { c, side } = useSide();
-  const approval = useGet<{ state: { tradingRoles: { role: string; mayTrade: boolean }[] } }>(['verification'], user && !has('admin') ? '/api/account/verification' : null);
+  const approval = useGet<{ state: { tradingRoles: { role: string; mayTrade: boolean; documentsComplete?: boolean }[] } }>(['verification'], user && !has('admin') ? '/api/account/verification' : null);
   const wallet = useGet<{ wallet: { balance: number } }>(['wallet'], user && !has('admin') ? '/api/wallet' : null);
   if (!user) return <SignInPrompt title="Your account" body="Sign in to shop, book and run your business on Closebuy." />;
 
@@ -71,6 +71,8 @@ export default function Account() {
   // business role you have gets its section (just its dashboard until that role is approved), and the ones you
   // don't have are offered under "Grow with Closebuy".
   const mayTrade = (role: string) => !!approval.data?.state.tradingRoles.find((r) => r.role === role)?.mayTrade;
+  // Products and services can be listed once the identity documents are in (customers see them after approval).
+  const mayList = (role: string) => mayTrade(role) || !!approval.data?.state.tradingRoles.find((r) => r.role === role)?.documentsComplete;
   const branch = has('branch');
   if (has('admin')) {
     groups.push({
@@ -92,7 +94,7 @@ export default function Account() {
         { icon: Banknote, label: 'Earnings', onPress: go('/pro/earnings') },
         { icon: CalendarCog, label: 'Services & Portfolio', onPress: go('/pro/services') },
       ];
-      groups.push({ label: 'Service business', items: mayTrade('provider') ? items : items.slice(0, 1) });
+      groups.push({ label: 'Service business', items: mayTrade('provider') ? items : mayList('provider') ? [items[0], items[3]] : items.slice(0, 1) });
     } else if (!branch) {
       groups.push({ label: 'Grow with Closebuy', items: [{ icon: UserPlus, label: 'Offer your services', onPress: go('/register?kind=provider') }] });
     }
@@ -105,7 +107,7 @@ export default function Account() {
         { icon: ListChecks, label: 'Orders', onPress: go('/vendor/orders') },
         { icon: Settings, label: 'Manage Products', onPress: go('/vendor/products') },
       ];
-      groups.push({ label: 'Vendor', items: mayTrade('vendor') ? items : items.slice(0, 1) });
+      groups.push({ label: 'Vendor', items: mayTrade('vendor') ? items : mayList('vendor') ? [items[0], items[2]] : items.slice(0, 1) });
     }
     if (isAgent) {
       const items: Item[] = [

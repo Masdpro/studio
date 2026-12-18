@@ -114,6 +114,8 @@ export function useNavGroups(): NavGroup[] {
   // Each role is approved on its own, so each menu opens up when its own role is approved.
   const { state } = useTradingStatus();
   const roleMayTrade = (role: 'vendor' | 'delivery_agent' | 'provider') => !!state?.tradingRoles?.find((r) => r.role === role)?.mayTrade;
+  // Products and services can be listed once the identity documents are in (customers see them after approval).
+  const roleMayList = (role: 'vendor' | 'provider') => roleMayTrade(role) || !!state?.tradingRoles?.find((r) => r.role === role)?.documentsComplete;
 
   // Each role only sees its own menu. Customers (and visitors) also get the two ways to become a vendor or agent.
   let groups: NavGroup[] = [];
@@ -123,13 +125,19 @@ export function useNavGroups(): NavGroup[] {
     } else if (side === 'services') {
       const isProvider = roles.includes('provider');
       groups = [{ label: 'Customer', items: serviceCustomerItems }];
-      if (isProvider) groups.push({ label: 'Service business', items: roleMayTrade('provider') ? providerItems : providerItems.slice(0, 1) });
+      if (isProvider) {
+        const items = roleMayTrade('provider') ? providerItems : roleMayList('provider') ? providerItems.filter((i) => i.href === '/provider/dashboard' || i.href === '/provider/services') : providerItems.slice(0, 1);
+        groups.push({ label: 'Service business', items });
+      }
       else if (!roles.includes('branch')) groups.push({ label: 'Grow with Closebuy', items: serviceGrowItems });
     } else {
       const isVendor = roles.includes('vendor');
       const isAgent = roles.includes('delivery_agent');
       groups = [customerGroup];
-      if (isVendor) groups.push({ label: 'Vendor', items: roleMayTrade('vendor') ? vendorItems : vendorItems.slice(0, 1) });
+      if (isVendor) {
+        const items = roleMayTrade('vendor') ? vendorItems : roleMayList('vendor') ? vendorItems.filter((i) => i.href !== '/vendor/orders') : vendorItems.slice(0, 1);
+        groups.push({ label: 'Vendor', items });
+      }
       if (isAgent) groups.push({ label: 'Delivery', items: roleMayTrade('delivery_agent') ? deliveryAgentItems : deliveryAgentItems.slice(0, 1) });
       if (roles.includes('branch')) groups.push({ label: 'Branch', items: branchItems });
       const more = becomeItems.filter((i) => (i.href.includes('/vendor') ? !isVendor : !isAgent));

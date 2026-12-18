@@ -42,7 +42,11 @@ export function useSocialSignIn({ onError, after }: { onError?: (message: string
     if (Platform.OS === 'ios') AppleAuthentication.isAvailableAsync().then(setAppleOk).catch(() => {});
   }, []);
 
-  const done = (created: boolean) => router.replace((after?.(created) ?? (created ? '/get-started' : '/')) as never);
+  const done = (created: boolean) => {
+    const target = after?.(created) ?? (created ? '/get-started' : '/');
+    // A brand-new account sets its PIN first, then carries on (no PIN screen popping up over the next step).
+    router.replace((created ? `/pin-setup?next=${encodeURIComponent(target)}` : target) as never);
+  };
 
   // Google signs in through the phone's browser on cbuyapp.com (see lib/google-auth).
   const withGoogle = async () => {

@@ -8,14 +8,19 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CustomerErrands } from '@/components/errands/CustomerErrands';
 
 export default function CustomerOrdersPage() {
   const { user, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
-
-  // State for scanner dialog
+  // Shop orders and errands, like the app's Orders tab (?tab=errands opens errands).
+  const [tab, setTab] = useState<'orders' | 'errands'>('orders');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'errands') setTab('errands');
+  }, []);
 
   const fetchOrders = useCallback(async () => {
     setIsLoading(true);
@@ -88,13 +93,25 @@ export default function CustomerOrdersPage() {
 
   return (
     <div className="container mx-auto py-8">
-      <OrderTrackingView
-        orders={orders}
-        title="My Orders"
-        description="Track the status of your current and past orders."
-        userRole="customer"
-        onCancelOrder={handleCancelOrder}
-      />
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'orders' | 'errands')}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="orders">Orders</TabsTrigger>
+          <TabsTrigger value="errands">Errands</TabsTrigger>
+        </TabsList>
+        <TabsContent value="orders">
+          <OrderTrackingView
+            orders={orders}
+            title="My Orders"
+            description="Track the status of your current and past orders."
+            userRole="customer"
+            onCancelOrder={handleCancelOrder}
+          />
+        </TabsContent>
+        <TabsContent value="errands">
+          <h2 className="mb-1 text-2xl font-bold">My Errands</h2>
+          <CustomerErrands embedded />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

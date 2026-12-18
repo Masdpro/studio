@@ -1,7 +1,7 @@
 import { mixByVendor } from '@/lib/product-mix';
 import { NextResponse } from 'next/server';
 import { reviewSummaries, reviewSummary } from '@/lib/services/reviews';
-import { getProducts, getProductsByVendor, suspendedVendorIds } from '@/lib/services/products';
+import { getProducts, getProductsByVendor, hiddenVendorIds } from '@/lib/services/products';
 import { getVendorById, getVendors } from '@/lib/services/vendors';
 import { getMarkets } from '@/lib/services/markets';
 import { getAllBranches, getBranchesByVendor } from '@/lib/services/branches';
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const vendorId = params.get('vendor');
   if (vendorId) {
     const vendor = await getVendorById(vendorId);
-    if (!vendor || suspendedVendorIds().has(vendorId)) return NextResponse.json({ error: 'This shop is not available.' }, { status: 404 });
+    if (!vendor || hiddenVendorIds().has(vendorId)) return NextResponse.json({ error: 'This shop is not available.' }, { status: 404 });
     const [products, branches] = await Promise.all([getProductsByVendor(vendorId), getBranchesByVendor(vendorId)]);
     const { contactEmail: _e, ...shop } = vendor;
     return NextResponse.json({ vendor: { ...shop, registered: registeredVendorIds().has(vendorId), reviews: reviewSummary('vendor', vendorId) }, products, branches: branches.map(({ accountEmail: _a, ...b }) => b) }, noStore);
@@ -34,7 +34,10 @@ export async function GET(request: Request) {
   const side = params.get('side');
   const body: Record<string, unknown> = {};
   if (side !== 'book') {
-    const [products, vendors, markets, branches] = await Promise.all([getProducts(), getVendors(), getMarkets(), getAllBranches()]);
+    const [products, all, markets, branches] = await Promise.all([getProducts(), getVendors(), getMarkets(), getAllBranches()]);
+    // Shops still being reviewed (or suspended) aren't listed.
+    const hidden = hiddenVendorIds();
+    const vendors = all.filter((v) => !hidden.has(v.id));
     // Shops verified with CAC papers show a "Registered business" badge.
     const registered = registeredVendorIds();
     const scores = reviewSummaries('vendor', vendors.map((v) => v.id));

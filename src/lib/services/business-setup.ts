@@ -40,12 +40,17 @@ export function businessSetup(userId: string, kind: TradingRole): BusinessSetup 
   if (kind === 'vendor') {
     const count = db.select({ n: sql<number>`count(*)` }).from(products).where(eq(products.vendorId, userId)).get()?.n ?? 0;
     const v = db.select({ lat: vendors.latitude }).from(vendors).where(eq(vendors.id, userId)).get();
-    // Products can only be uploaded once the store is approved, so approval comes before the inventory.
+    // Products can be uploaded once the documents are in, while they're reviewed; buyers see them once approved.
     steps = [
       verify,
       { id: 'pin', label: 'Drop your shop pin', detail: 'So buyers near you find you first', done: v?.lat != null },
+      {
+        id: 'inventory',
+        label: 'Upload your inventory',
+        detail: approved ? 'Pick items from ready-made lists, or add your own with photos and prices' : 'Pick items from ready-made lists, or add your own with photos and prices. Buyers see them once you’re approved.',
+        done: count > 0,
+      },
       approval,
-      { id: 'inventory', label: 'Upload your inventory', detail: 'Pick items from ready-made lists, or add your own with photos and prices', done: count > 0 },
       bank,
     ];
   } else if (kind === 'provider') {

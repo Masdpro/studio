@@ -70,6 +70,8 @@ export default function Register() {
   }, [already, askedBusiness]);
   // A new customer sets their location next; one who came to add a business goes back to that form.
   const afterSignUp = askedBusiness ? `/register?kind=${askedBusiness}` : '/get-started';
+  // A new account creates its PIN first, then goes on: one screen after the other, nothing popping up on top.
+  const withPin = (next: string) => `/pin-setup?next=${encodeURIComponent(next)}`;
   const fieldRules = useMemo(() => rulesFor(kind, !!user), [kind, user]);
   const checks = useFieldChecks<string>(fieldRules);
   /** Value, change and leave handlers plus the message for one entry. */
@@ -109,7 +111,7 @@ export default function Register() {
       });
       if (res.emailVerified) {
         await signIn(email, f.password ?? '');
-        router.replace(afterSignUp);
+        router.replace(withPin(afterSignUp) as never);
         return;
       }
       setPending({ email, password: f.password ?? '', devCode: res.devCode });
@@ -127,7 +129,7 @@ export default function Register() {
     try {
       await api('/api/auth/verify-email', { body: { email: pending.email, code: code.trim() } });
       await signIn(pending.email, pending.password);
-      router.replace(afterSignUp);
+      router.replace(withPin(afterSignUp) as never);
     } catch (e: any) {
       setError(e.message);
     } finally {

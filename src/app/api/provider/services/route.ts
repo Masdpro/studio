@@ -12,11 +12,11 @@ export async function GET() {
 }
 
 /**
- * Adds a service. Allowed while the business is still being verified, so it can get set up; customers only
- * see (and can only book) a provider once Closebuy has approved it.
+ * Adds a service. Allowed once the identity documents are in, while they're reviewed, so the business can get
+ * set up; customers only see (and can only book) a provider once Closebuy has approved it.
  */
 export async function POST(request: Request) {
-  const v = await providerOr401();
+  const v = await providerOr401({ listing: true });
   if ('res' in v) return v.res;
   try {
     return NextResponse.json({ service: { ...createService(v.id, (await readJson(request)) as any), portfolio: [] } }, { status: 201 });

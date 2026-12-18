@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Button, ErrorNote, Loading, Txt } from '@/components/ui';
 import { useGet } from '@/lib/query';
+import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 import { radius } from '@/lib/theme';
 
@@ -18,7 +19,14 @@ import { ACTIONS, DASHBOARD, setupPath, type Kind, type Setup, type Step, type S
  */
 export default function BusinessSetup() {
   const { kind: raw } = useLocalSearchParams<{ kind?: string }>();
-  const kind: Kind = raw === 'vendor' || raw === 'delivery_agent' ? raw : 'provider';
+  const { user } = useSession();
+  // Which business to set up: the one asked for, else the account's own (a store first). Never assume a
+  // service business, or a new vendor could land on "Set up your service business".
+  const roles = user?.roles ?? [];
+  const kind: Kind =
+    raw === 'vendor' || raw === 'delivery_agent' || raw === 'provider'
+      ? raw
+      : roles.includes('vendor') ? 'vendor' : roles.includes('delivery_agent') ? 'delivery_agent' : 'provider';
   const side = kind === 'provider' ? 'book' : 'shop';
   const c = useColors(side);
   const insets = useSafeAreaInsets();

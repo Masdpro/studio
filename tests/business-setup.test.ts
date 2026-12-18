@@ -28,10 +28,10 @@ describe('business setup steps', () => {
     expect(step(s, 'approval').done).toBe(false);
   });
 
-  it('a store: verification, shop pin, approval, inventory, bank; approved and paid-out stores are complete once stocked and pinned', () => {
+  it('a store: verification, shop pin, inventory, approval, bank; approved and paid-out stores are complete once stocked and pinned', () => {
     const id = makeVendor('approved');
     let s = businessSetup(id, 'vendor');
-    expect(ids(s)).toEqual(['verify', 'pin', 'approval', 'inventory', 'bank']);
+    expect(ids(s)).toEqual(['verify', 'pin', 'inventory', 'approval', 'bank']);
     expect(step(s, 'approval').done).toBe(true);
     expect(step(s, 'pin').done).toBe(false);
     db.update(vendors).set({ latitude: 6.5, longitude: 3.4 }).where(eq(vendors.id, id)).run();

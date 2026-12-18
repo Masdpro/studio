@@ -7,7 +7,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -130,17 +130,22 @@ function AppLock() {
   );
 }
 
+/** Sign-up and setup screens: the PIN offer waits until they're done (sign-up asks for the PIN itself). */
+const PIN_WAITS_ON = [/^\/register/, /^\/get-started/, /^\/pin-setup/, /^\/business-setup/, /^\/setup/, /^\/welcome/, /^\/sign-in/];
+
 /** Right after a full sign-in on a phone without a PIN: offer to create one (once the next screen is up). */
 function PinPrompt() {
   const { user, pinPrompt, clearPinPrompt } = useSession();
+  const path = usePathname();
+  const waiting = PIN_WAITS_ON.some((r) => r.test(path));
   useEffect(() => {
-    if (!user || !pinPrompt) return;
+    if (!user || !pinPrompt || waiting) return;
     const t = setTimeout(() => {
       clearPinPrompt();
       router.push('/pin-setup');
     }, 700);
     return () => clearTimeout(t);
-  }, [user, pinPrompt, clearPinPrompt]);
+  }, [user, pinPrompt, clearPinPrompt, waiting]);
   return null;
 }
 

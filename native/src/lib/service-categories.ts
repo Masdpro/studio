@@ -1,8 +1,10 @@
 /** The kinds of service business on Closebuy. Safe to use in the browser. */
 export const SERVICE_CATEGORIES = [
   { id: 'beauty', label: 'Beauty & hair', blurb: 'Braids, barbers, makeup, nails' },
-  { id: 'repairs', label: 'Repairs & tech', blurb: 'Phones, laptops, appliances' },
-  { id: 'home', label: 'Home services', blurb: 'Cleaning, fumigation, plumbing' },
+  { id: 'repairs', label: 'Repairs & tech', blurb: 'Phones, laptops, TVs, appliances' },
+  { id: 'artisans', label: 'Artisans & installers', blurb: 'Plumbers, electricians, AC, solar, carpenters' },
+  { id: 'auto', label: 'Car care', blurb: 'Car wash, mechanics, panel beating, tyres' },
+  { id: 'home', label: 'Home services', blurb: 'Cleaning, laundry, fumigation, gardening' },
   { id: 'tailoring', label: 'Tailoring & fashion', blurb: 'Custom outfits, alterations' },
   { id: 'events', label: 'Events & catering', blurb: 'Private chefs, small chops, decor' },
   { id: 'fitness', label: 'Health & fitness', blurb: 'Trainers, massage, wellness' },

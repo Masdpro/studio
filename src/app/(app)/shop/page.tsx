@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import HomePageClient from '../HomePageClient';
-import { getProducts } from '@/lib/services/products';
+import { getProducts, hiddenVendorIds } from '@/lib/services/products';
 import { mixByVendor } from '@/lib/product-mix';
 import { getVendors } from '@/lib/services/vendors';
 import { getMarkets } from '@/lib/services/markets';
@@ -20,9 +20,11 @@ export default async function HomePage() {
     getAllBranches(),
   ]);
 
+  // Shops still being reviewed (or suspended) aren't listed.
+  const hidden = hiddenVendorIds();
   return (
     <Suspense>
-      <HomePageClient initialProducts={mixByVendor(products)} initialVendors={vendors} initialMarkets={markets} initialBranches={branches} />
+      <HomePageClient initialProducts={mixByVendor(products)} initialVendors={vendors.filter((v) => !hidden.has(v.id))} initialMarkets={markets} initialBranches={branches} />
     </Suspense>
   );
 }

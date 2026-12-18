@@ -1,5 +1,5 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { ListChecks, Plus } from 'lucide-react-native';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { Button, Card, Empty, ErrorNote, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
@@ -16,10 +16,13 @@ export default function ProServices() {
   return (
     <Screen side="book" edges={[]} refreshing={q.isRefetching} onRefresh={q.refetch}>
       <Stack.Screen options={{ title: 'Services' }} />
-      <Button side="book" title="Add a service" icon={<Plus color={c.onPrimary} size={18} />} onPress={() => router.push('/pro/service/new')} />
+      <Row gap={8}>
+        <Button side="book" title="Quick add" icon={<ListChecks color={c.onPrimary} size={18} />} onPress={() => router.push('/pro/quick-add')} style={{ flex: 1 }} />
+        <Button side="book" kind="secondary" title="Add one" icon={<Plus color={c.text} size={18} />} onPress={() => router.push('/pro/service/new')} style={{ flex: 1 }} />
+      </Row>
       <ErrorNote error={q.error} onRetry={q.refetch} />
       {q.isLoading ? <Loading side="book" /> : null}
-      {q.data && !q.data.services.length ? <Empty title="No services yet" body="Add what you can be booked for, with a price and how long it takes." /> : null}
+      {q.data && !q.data.services.length ? <Empty title="No services yet" body="Use Quick add to pick from common services with typical prices, or add one of your own." /> : null}
       <View style={{ gap: 10, marginTop: 14 }}>
         {q.data?.services.map((s) => (
           <Card side="book" key={s.id} onPress={() => router.push(`/pro/service/${s.id}`)}>

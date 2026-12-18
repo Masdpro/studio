@@ -11,7 +11,7 @@ export const DASHBOARD: Record<Kind, string> = { vendor: '/vendor', provider: '/
 export const ACTIONS: Record<StepId, { href?: string; button: string; icon: LucideIcon }> = {
   inventory: { href: '/vendor/quick-add', button: 'Upload my inventory', icon: PackagePlus },
   pin: { href: '/vendor/profile', button: 'Drop my shop pin', icon: MapPin },
-  service: { href: '/pro/services', button: 'Add a service', icon: Scissors },
+  service: { href: '/pro/quick-add', button: 'Add my services', icon: Scissors },
   hours: { href: '/pro/hours', button: 'Set my hours', icon: Clock },
   verify: { href: '/verification', button: 'Verify my identity', icon: IdCard },
   approval: { button: 'Next step', icon: BadgeCheck },

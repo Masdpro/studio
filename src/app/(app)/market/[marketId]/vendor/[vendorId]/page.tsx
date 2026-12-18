@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getMarketById, getMarkets } from '@/lib/services/markets';
 import { getVendorById } from '@/lib/services/vendors';
-import { getProductsByVendor } from '@/lib/services/products';
+import { getProductsByVendor, hiddenVendorIds } from '@/lib/services/products';
 import { getBranchesByVendor } from '@/lib/services/branches';
 import { VendorStorefront } from '@/components/vendor/VendorStorefront';
 
@@ -15,7 +15,7 @@ export default async function MarketVendorPage({
 }) {
   const { marketId, vendorId } = await params;
   const [market, vendor] = await Promise.all([getMarketById(marketId), getVendorById(vendorId)]);
-  if (!market || !vendor) notFound();
+  if (!market || !vendor || hiddenVendorIds().has(vendorId)) notFound();
   const [products, branches, markets] = await Promise.all([getProductsByVendor(vendorId), getBranchesByVendor(vendorId), getMarkets()]);
   return (
     <VendorStorefront vendor={vendor} branches={branches} products={products} markets={markets} back={{ href: `/market/${marketId}`, label: `Back to ${market.name}` }} />

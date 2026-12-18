@@ -11,7 +11,7 @@ type Kind = BusinessSetup['kind'];
 const LINKS: Record<SetupStepId, { href?: string; button: string }> = {
   inventory: { href: '/vendor/dashboard/products', button: 'Upload my inventory' },
   pin: { href: '/vendor/dashboard?tab=profile', button: 'Drop my shop pin' },
-  service: { href: '/provider/services', button: 'Add a service' },
+  service: { href: '/provider/services?quick=1', button: 'Add my services' },
   hours: { href: '/provider/services', button: 'Set my hours' },
   verify: { href: '/account/verification', button: 'Verify my identity' },
   approval: { button: '' },

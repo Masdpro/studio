@@ -4,6 +4,8 @@ export const SITE = {
   name: 'Closebuy',
   /** The registered company that owns and operates Closebuy. */
   company: 'Clearwright Technologies Limited',
+  /** Its Corporate Affairs Commission registration number. */
+  rcNumber: 'RC 10053879',
   url: 'https://cbuyapp.com',
   tagline: 'Shop from trusted vendors close to you.',
   supportEmail: 'support@cbuyapp.com',

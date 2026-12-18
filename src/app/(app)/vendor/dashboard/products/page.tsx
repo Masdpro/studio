@@ -1,6 +1,6 @@
 
 'use client';
-import { useRequireTrading } from '@/hooks/use-trading-status';
+import { useRequireListing } from '@/hooks/use-trading-status';
 
 import { Suspense, useEffect, useState, useCallback } from 'react';
 import { ProductUploadForm } from '@/components/vendor/ProductUploadForm';
@@ -19,7 +19,8 @@ import { InfoTip } from '@/components/ui/info-tip';
 
 export default function VendorProductManagementPage() {
   const { user, role, roles, loading: authLoading } = useAuth();
-  useRequireTrading();
+  // Products can be added once the identity check is done; customers see them after approval.
+  const listing = useRequireListing('vendor', '/vendor/dashboard');
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);

@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getBranchForUser, userHasRole } from '@/lib/roles';
 import { createProduct, getMainProductsByVendor, getProductsByBranch } from '@/lib/services/products';
-import { tradingBlockReason } from '@/lib/verification';
+import { listingBlockReason } from '@/lib/verification';
 import { isProductPhoto } from '@/lib/product-media';
 
 /** Lists the signed-in vendor's products (or, for a branch account, that branch's own products). */
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (!isVendor && !branch) return NextResponse.json({ error: 'Vendor sign-in required.' }, { status: 401 });
 
   if (isVendor) {
-    const blocked = tradingBlockReason(id, 'vendor');
+    const blocked = listingBlockReason(id, 'vendor');
     if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
   }
 

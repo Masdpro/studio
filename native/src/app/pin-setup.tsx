@@ -24,7 +24,8 @@ function weak(pin: string) {
  */
 export default function PinSetup() {
   const { user, clearPinPrompt, signOut } = useSession();
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  // `next`: where sign-up carries on after the PIN (set it or skip it).
+  const { mode, next } = useLocalSearchParams<{ mode?: string; next?: string }>();
   // null while we look; then whether the account already has a PIN (so we ask for it first).
   const [hasPin, setHasPin] = useState<boolean | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export default function PinSetup() {
     return () => { live = false; };
   }, [user]);
   const askCurrent = !!hasPin && current === null;
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const close = () => (next ? router.replace(next as never) : router.canGoBack() ? router.back() : router.replace('/'));
 
   const save = async (p: string) => {
     setBusy(true);

@@ -41,6 +41,21 @@ export function useTradingStatus(role?: 'vendor' | 'delivery_agent' | 'provider'
   return { state: applies ? state : null, roleState: forRole ?? null, loaded, mayTrade };
 }
 
+/**
+ * For listing pages (products, services): open once the role's identity documents are in, even before
+ * approval; otherwise back to the dashboard, which shows what's missing. Customers only see the listings
+ * after approval.
+ */
+export function useRequireListing(role: 'vendor' | 'provider', home: string) {
+  const t = useTradingStatus(role);
+  const router = useRouter();
+  const allowed = t.mayTrade || !!t.roleState?.documentsComplete;
+  useEffect(() => {
+    if (t.loaded && !allowed) router.replace(home);
+  }, [t.loaded, allowed, router, home]);
+  return t;
+}
+
 /** Sends not-yet-approved vendors / agents back to their dashboard (which shows the approval status). */
 export function useRequireTrading(home = '/vendor/dashboard') {
   const t = useTradingStatus(home.startsWith('/delivery-agent') ? 'delivery_agent' : home.startsWith('/provider') ? 'provider' : 'vendor');

@@ -1,7 +1,7 @@
 
 import { db } from '@/db';
-import { products as productsTable, users as usersTable } from '@/db/schema';
-import { eq, isNotNull } from 'drizzle-orm';
+import { products as productsTable, users as usersTable, vendors as vendorsTable } from '@/db/schema';
+import { eq, isNotNull, ne } from 'drizzle-orm';
 import { getStockRows, getStockRowsFor, setStock, variantTotals, MAIN } from '@/lib/services/stock';
 import { randomUUID } from 'crypto';
 import type { Product } from '@/lib/types';
@@ -12,15 +12,25 @@ import { sanitizeGallery, sanitizeVideo, sanitizeOptions, sanitizeStock } from '
 export async function getProducts(opts: { includeSuspended?: boolean } = {}): Promise<Product[]> {
   const rows = db.select().from(productsTable).all();
   if (rows.length === 0 && useSampleData) return sampleProductsForMockOrders;
-  const hidden = opts.includeSuspended ? new Set<string>() : suspendedVendorIds();
-  // Products that belong to a single branch only show on that vendor's store page; suspended shops and
-  // paused products don't show at all (admins see everything).
+  const hidden = opts.includeSuspended ? new Set<string>() : hiddenVendorIds();
+  // Products that belong to a single branch only show on that vendor's store page; suspended or not-yet-approved
+  // shops and paused products don't show at all (admins see everything).
   return withVariants(rows.filter((r) => !r.branchId && !hidden.has(r.vendorId) && (opts.includeSuspended || !r.paused)).map(rowToProduct));
 }
 
 /** Vendors an admin has suspended: their products are hidden and can't be ordered. */
 export function suspendedVendorIds(): Set<string> {
   return new Set(db.select({ id: usersTable.id }).from(usersTable).where(isNotNull(usersTable.suspendedAt)).all().map((u) => u.id));
+}
+
+/**
+ * Shops customers can't see or order from: suspended by an admin, or not approved yet. A new store can
+ * upload its inventory while it's reviewed; it all appears the moment it's approved.
+ */
+export function hiddenVendorIds(): Set<string> {
+  const hidden = suspendedVendorIds();
+  for (const v of db.select({ id: vendorsTable.id }).from(vendorsTable).where(ne(vendorsTable.approvalStatus, 'approved')).all()) hidden.add(v.id);
+  return hidden;
 }
 
 /** A branch's own products, paused ones included (for the people managing them). */
@@ -33,8 +43,9 @@ export async function getMainProductsByVendor(vendorId: string): Promise<Product
   return withVariants(db.select().from(productsTable).where(eq(productsTable.vendorId, vendorId)).all().filter((r) => !r.branchId).map(rowToProduct));
 }
 
-/** Everything a vendor sells, for their public store pages (paused products are left out). */
+/** Everything a vendor sells, for their public store pages (paused products, and shops not approved yet, are left out). */
 export async function getProductsByVendor(vendorId: string): Promise<Product[]> {
+  if (hiddenVendorIds().has(vendorId)) return [];
   const rows = db.select().from(productsTable).where(eq(productsTable.vendorId, vendorId)).all();
   if (rows.length === 0 && useSampleData) return sampleProductsForMockOrders.filter((p) => p.vendorId === vendorId);
   return withVariants(rows.filter((r) => !r.paused).map(rowToProduct));

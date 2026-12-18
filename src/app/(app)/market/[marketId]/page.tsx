@@ -1,3 +1,4 @@
+import { hiddenVendorIds } from '@/lib/services/products';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMarketById } from '@/lib/services/markets';
@@ -15,7 +16,9 @@ export default async function MarketPage({ params }: { params: Promise<{ marketI
   const market = await getMarketById(marketId);
   if (!market) notFound();
 
-  const [vendorsHere, branchesHere] = await Promise.all([getVendorsByMarketId(marketId), getBranchesByMarketId(marketId)]);
+  const [all, branchesHere] = await Promise.all([getVendorsByMarketId(marketId), getBranchesByMarketId(marketId)]);
+  const hidden = hiddenVendorIds();
+  const vendorsHere = all.filter((v) => !hidden.has(v.id));
   const owners = new Map<string, Awaited<ReturnType<typeof getVendorById>>>();
   for (const id of new Set(branchesHere.map((b) => b.vendorId))) owners.set(id, await getVendorById(id));
   // Main stores and branches that trade in this market, each shown as a photo tile.

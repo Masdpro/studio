@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck, Clock, Home, Images, Loader2, Pencil, Plus, Store, Trash2, X } from 'lucide-react';
+import { CalendarCheck, Clock, Home, Images, ListChecks, Loader2, Pencil, Plus, Store, Trash2, X } from 'lucide-react';
 import { PortfolioDialog, type PortfolioItem } from '@/components/services/PortfolioDialog';
+import { QuickAddServices } from '@/components/services/QuickAddServices';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { useTradingStatus } from '@/hooks/use-trading-status';
+import { useRequireListing } from '@/hooks/use-trading-status';
 import { dayLabel, durationLabel, naira } from '@/lib/booking-time';
 import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
@@ -58,17 +59,14 @@ async function send(url: string, method: string, body?: unknown) {
 /** Where a provider sets up booked services: the services, opening hours, days off and how bookings are confirmed. */
 export default function ProviderServicesPage() {
   // Services can be added once the identity check is done (customers see them after approval).
-  const trading = useTradingStatus('provider');
+  const listing = useRequireListing('provider', '/provider/dashboard');
   const router = useRouter();
-  const verified = trading.mayTrade || !!trading.roleState?.documentsComplete;
-  useEffect(() => {
-    if (trading.loaded && !verified) router.replace('/provider/dashboard');
-  }, [trading.loaded, verified, router]);
   const { toast } = useToast();
   const [services, setServices] = useState<Service[] | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const [portfolioOf, setPortfolioOf] = useState<string | null>(null);
+  const [quickAdd, setQuickAdd] = useState(false);
 
   const load = useCallback(async () => {
     const [s, st] = await Promise.all([fetch('/api/provider/services', { cache: 'no-store' }), fetch('/api/provider/settings', { cache: 'no-store' })]);
@@ -78,9 +76,15 @@ export default function ProviderServicesPage() {
   useEffect(() => { load(); }, [load]);
   // Straight from finishing the identity check (?new=1): open "Add a service" right away.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('new') !== '1') return;
-    setEditing('new');
-    toast({ title: 'Identity check done', description: 'Next, add your first service.' });
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('quick') === '1') {
+      setQuickAdd(true);
+      router.replace('/provider/services');
+      return;
+    }
+    if (q.get('new') !== '1') return;
+    setQuickAdd(true);
+    toast({ title: 'Identity check done', description: 'Next, add your services.' });
     router.replace('/provider/services');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -116,10 +120,13 @@ export default function ProviderServicesPage() {
           <div>
             <CardTitle className="text-lg">Your services<InfoTip>Shown on your business page with a Book button. Add photos of past work to each one.</InfoTip></CardTitle>
           </div>
-          <Button size="sm" onClick={() => setEditing('new')}><Plus className="mr-1 h-4 w-4" />Add a service</Button>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => setQuickAdd(true)}><ListChecks className="mr-1 h-4 w-4" />Quick add</Button>
+            <Button size="sm" variant="outline" onClick={() => setEditing('new')}><Plus className="mr-1 h-4 w-4" />Add one</Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2">
-          {services.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No services yet. Add one, like &ldquo;Haircut&rdquo; or &ldquo;Phone screen repair&rdquo;.</p>}
+          {services.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No services yet. Use Quick add to pick from common services with typical prices, or add one of your own.</p>}
           {services.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
               <div className="min-w-0">
@@ -149,6 +156,7 @@ export default function ProviderServicesPage() {
         const svc = services.find((x) => x.id === portfolioOf);
         return svc ? <PortfolioDialog serviceId={svc.id} serviceName={svc.name} items={svc.portfolio} onClose={() => setPortfolioOf(null)} onChanged={load} /> : null;
       })()}
+      <QuickAddServices open={quickAdd} onOpenChange={setQuickAdd} existing={services.map((s) => s.name)} onAdded={load} />
       {editing && <ServiceDialog service={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );

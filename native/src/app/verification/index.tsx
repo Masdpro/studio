@@ -30,7 +30,7 @@ type State = {
  * Where each business goes the moment its identity check is complete: the next step of its setup.
  * Delivery agents have nothing to do until they're approved, so they stay here.
  */
-const AFTER_VERIFY: Partial<Record<string, string>> = { provider: '/pro/service/new', vendor: '/vendor/profile' };
+const AFTER_VERIFY: Partial<Record<string, string>> = { provider: '/pro/quick-add', vendor: '/vendor/profile' };
 
 const tone = (s: string) => (s === 'approved' ? 'good' : s === 'rejected' ? 'bad' : 'warn') as 'good' | 'bad' | 'warn';
 const word = (s: string) => (s === 'approved' ? 'Approved' : s === 'rejected' ? 'Needs changes' : 'In review');

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { notifications, wallets } from '@/db/schema';
+import { notifications, verificationDocuments, wallets } from '@/db/schema';
 import { postEntry } from '@/lib/services/wallets';
 import {
   availableSlots, bookableDates, BookingError, cancelBooking, completeBooking, createBooking, createService, customerCancelTerms,
@@ -14,7 +14,8 @@ import {
   adminComplete, deleteService, bookingsForProvider, bookingsForCustomer,
 } from '@/lib/services/bookings';
 import { bookingMachine } from '@/lib/state-machines';
-import { isListedProvider } from '@/lib/services/bookings';
+import { isListedProvider, listServices } from '@/lib/services/bookings';
+const listServicesFor = (id: string) => listServices(id, { includePaused: true });
 import { listedProviders } from '@/lib/services/providers';
 import { GET as servicesApi } from '@/app/api/services/route';
 import { POST as bookApi } from '@/app/api/bookings/route';
@@ -271,10 +272,15 @@ describe('API', () => {
     expect((await providerAction(jsonRequest('POST', { action: 'cancel' }), params({ bookingId: booking.id }))).status).toBe(200);
   });
 
-  it('unverified providers can add services, but customers can\'t see or book them until approved', async () => {
+  it('providers add services once their ID and selfie are in, but customers can\'t see or book them until approved', async () => {
     const v = makeProvider('pending');
     signInAs(v);
-    const res = await addService(jsonRequest('POST', { name: 'Braids', price: 8000, durationMin: 120, location: 'shop' }));
+    const svc = { name: 'Braids', price: 8000, durationMin: 120, location: 'shop' };
+    expect((await addService(jsonRequest('POST', svc))).status).toBe(403); // verify first
+    for (const kind of ['government_id', 'selfie']) {
+      db.insert(verificationDocuments).values({ id: `${kind}-${v}`, userId: v, kind, fileName: `${kind}.jpg`, contentType: 'image/jpeg', createdAt: new Date() } as any).run();
+    }
+    const res = await addService(jsonRequest('POST', svc));
     expect(res.status).toBe(201);
     expect(isListedProvider(v)).toBe(false);
     expect(listedProviders().some((p) => p.id === v)).toBe(false);
@@ -284,5 +290,26 @@ describe('API', () => {
     expect(bookingMachine.can('Requested', 'Confirmed', 'provider')).toBe(true);
     expect(bookingMachine.can('Completed', 'Cancelled', 'admin')).toBe(false);
     expect(BookingError).toBeDefined();
+  });
+});
+
+describe('quick add of services', () => {
+  it('adds several at once, skips ones already listed, and saves none if one is wrong', async () => {
+    const { POST: bulk } = await import('@/app/api/provider/services/bulk/route');
+    const { GET: catalog } = await import('@/app/api/provider/catalog/route');
+    const v = makeProvider('approved');
+    signInAs(v);
+    const cat = await (await catalog()).json();
+    expect(cat.categories.length).toBeGreaterThan(5);
+    const [a, b] = cat.categories[0].groups[0].services;
+    const res = await bulk(jsonRequest('POST', { services: [a, b] }));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ created: 2, skipped: 0, live: true });
+    const again = await (await bulk(jsonRequest('POST', { services: [a, { ...b, name: 'Something new' }] }))).json();
+    expect(again).toMatchObject({ created: 1, skipped: 1 });
+    const bad = await bulk(jsonRequest('POST', { services: [{ ...a, name: 'Fine one' }, { ...a, name: 'Too cheap', price: 5 }] }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/Too cheap/);
+    expect(listServicesFor(v).some((s) => s.name === 'Fine one')).toBe(false);
   });
 });

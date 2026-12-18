@@ -129,13 +129,13 @@ export default function QuickAdd() {
     setBusy('save');
     setErr(null);
     try {
-      const d = await api<{ created: number }>('/api/vendor/products/bulk', {
+      const d = await api<{ created: number; live?: boolean }>('/api/vendor/products/bulk', {
         body: { items: ready.map((p) => ({ name: p.name.trim(), description: p.description, category: p.category, price: Number(p.price.replace(/,/g, '')), imageUrl: p.imageUrl })) },
       });
       const done = new Set(ready.map((p) => p.key));
       const left = picked.filter((p) => !done.has(p.key));
       await Promise.all([qc.invalidateQueries({ queryKey: ['vendor-products'] }), qc.invalidateQueries({ queryKey: ['catalog'] })]);
-      tell(`${d.created} product${d.created === 1 ? '' : 's'} listed`, left.length ? `${left.length} still need a price or photo.` : 'They are now live in your shop.');
+      tell(`${d.created} product${d.created === 1 ? '' : 's'} listed`, left.length ? `${left.length} still need a price or photo.` : d.live === false ? 'Buyers will see them once your store is approved.' : 'They are now live in your shop.');
       setPicked(left);
       if (!left.length) router.back();
     } catch (e: any) {
