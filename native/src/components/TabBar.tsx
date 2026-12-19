@@ -1,8 +1,8 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { router } from 'expo-router';
 import { House, Receipt, ShoppingCart, User, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '@/lib/cart';
 import { useFirstCart } from '@/lib/first-cart';
@@ -10,6 +10,7 @@ import { useSide } from '@/lib/side';
 import { font } from '@/lib/theme';
 import { TourTarget } from './Spotlight';
 import { tap } from './ui';
+import { Bounce } from './motion';
 
 type Item = { key: string; label: string; icon: (color: string) => ReactNode; badge?: number | string; focused: boolean; onPress: () => void };
 
@@ -23,16 +24,34 @@ function TabBarView({ items, bottom }: { items: Item[]; bottom: number }) {
   const bg = shop ? 'rgba(251,251,239,0.82)' : 'rgba(27,30,39,0.94)';
   const active = shop ? c.primary : c.text;
   const idle = c.muted;
+  // The selected tab's highlight slides across to the new tab instead of jumping.
+  const focusedAt = Math.max(0, items.findIndex((it) => it.focused));
+  const [rowW, setRowW] = useState(0);
+  const slot = rowW ? (rowW - 2 - 12) / items.length : 0;
+  const x = useRef(new Animated.Value(0)).current;
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!slot) return;
+    const to = 6 + focusedAt * slot + 2;
+    if (!placed.current) {
+      placed.current = true;
+      x.setValue(to);
+    } else Animated.spring(x, { toValue: to, useNativeDriver: Platform.OS !== 'web', speed: 16, bounciness: 6 }).start();
+  }, [focusedAt, slot, x]);
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: Math.max(bottom, 12) + 4 }}>
       <View
         accessibilityRole="tablist"
+        onLayout={(e) => setRowW(e.nativeEvent.layout.width)}
         style={[
           { height: 68, borderRadius: 26, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, shadowColor: shop ? '#70705c' : '#000', shadowOpacity: shop ? 0.28 : 0.45, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 14 },
           { borderWidth: 1, borderColor: shop ? c.border : 'rgba(214,218,224,0.12)' },
           Platform.OS === 'web' && ({ backdropFilter: 'blur(18px)' } as object),
         ]}
       >
+        {shop && slot && items.some((it) => it.focused) ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 5, width: slot - 4, height: 56, borderRadius: 18, backgroundColor: c.primarySoft, transform: [{ translateX: x }] }} />
+        ) : null}
         {items.map((it) => {
           const color = it.focused ? active : idle;
           return (
@@ -42,16 +61,18 @@ function TabBarView({ items, bottom }: { items: Item[]; bottom: number }) {
                 accessibilityState={{ selected: it.focused }}
                 accessibilityLabel={it.badge ? `${it.label}, ${it.badge}` : it.label}
                 onPress={it.onPress}
-                style={{ height: 56, marginHorizontal: 2, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: it.focused && shop ? c.primarySoft : 'transparent' }}
+                style={{ height: 56, marginHorizontal: 2, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: it.focused && shop && !slot ? c.primarySoft : 'transparent' }}
               >
-                <View>
+                <Bounce value={it.key === 'cart' ? it.badge : undefined}>
                   {it.icon(color)}
                   {it.badge != null ? (
-                    <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ color: c.onPrimary, fontSize: 10, ...font('800') }}>{it.badge}</Text>
+                    <View style={{ position: 'absolute', top: -6, right: -12 }}>
+                      <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: c.onPrimary, fontSize: 10, ...font('800') }}>{it.badge}</Text>
+                      </View>
                     </View>
                   ) : null}
-                </View>
+                </Bounce>
                 <Text numberOfLines={1} style={{ color, fontSize: 10, ...font(it.focused ? '800' : '600') }}>{it.label}</Text>
               </Pressable>
             </TourTarget>

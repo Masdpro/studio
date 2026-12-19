@@ -23,6 +23,8 @@ import {
 import { Search as SearchLucide } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authHeaders, fileUrl } from '@/lib/api';
+import { FadeIn, PressScale } from './motion';
+import { noteScroll } from '@/lib/scroll-activity';
 import { useColors } from '@/lib/side';
 import { font, glassShadow, radius, TAB_BAR_SPACE, type Side, type Weight } from '@/lib/theme';
 
@@ -54,6 +56,8 @@ export function Screen({ children, refreshing, onRefresh, scroll = true, padded 
         <ScrollView
           contentContainerStyle={[pad, style]}
           keyboardShouldPersistTaps="handled"
+          onScroll={noteScroll}
+          scrollEventThrottle={64}
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.primary} colors={[c.primary]} /> : undefined}
         >
           {children}
@@ -73,15 +77,16 @@ export function Button({ title, onPress, kind = 'primary', loading, disabled, ic
   const fg = kind === 'primary' ? c.onPrimary : kind === 'accent' ? c.onAccent : kind === 'ink' ? c.onInk : kind === 'danger' ? c.card : c.text;
   const off = disabled || loading;
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       disabled={off}
+      scaleTo={small ? 0.94 : 0.97}
       onPress={() => {
         tap();
         onPress?.();
       }}
-      style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: small ? radius.sm : radius.md, minHeight: small ? 36 : 52, paddingVertical: small ? 6 : 12, paddingHorizontal: small ? 12 : 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.5 : pressed ? 0.85 : 1 },
+      style={[
+        { backgroundColor: bg, borderRadius: small ? radius.sm : radius.md, minHeight: small ? 36 : 52, paddingVertical: small ? 6 : 12, paddingHorizontal: small ? 12 : 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.5 : 1 },
         kind === 'ghost' && { borderWidth: 1, borderColor: c.border },
         kind === 'ink' && { borderWidth: 1, borderColor: c.inkBorder },
         style,
@@ -89,7 +94,7 @@ export function Button({ title, onPress, kind = 'primary', loading, disabled, ic
     >
       {loading ? <ActivityIndicator color={fg} /> : icon}
       <Text style={{ color: fg, ...font('700'), fontSize: small ? 13 : 16 }}>{title}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -114,16 +119,17 @@ export function Card({ children, style, onPress, side }: { children: ReactNode; 
   const s = [{ backgroundColor: c.card, borderRadius: radius.lg, padding: 14, borderWidth: 1, borderColor: c.border }, style];
   if (!onPress) return <View style={s}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>
+    <PressScale onPress={onPress} scaleTo={0.98} style={s}>
       {children}
-    </Pressable>
+    </PressScale>
   );
 }
 
 export function Chip({ label, active, onPress, side }: { label: string; active?: boolean; onPress?: () => void; side?: Side }) {
   const c = useColors(side);
   return (
-    <Pressable
+    <PressScale
+      scaleTo={0.92}
       onPress={() => {
         tap();
         onPress?.();
@@ -131,7 +137,7 @@ export function Chip({ label, active, onPress, side }: { label: string; active?:
       style={{ paddingHorizontal: 16, minHeight: 36, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: active ? (c.dark ? c.ink : c.primary) : c.card, borderWidth: 1, borderColor: active ? (c.dark ? c.ink : c.primary) : c.border, marginRight: 8 }}
     >
       <Text style={{ color: active ? (c.dark ? c.onInk : c.onPrimary) : c.text, ...font(active ? '700' : '600'), fontSize: 13 }}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -159,14 +165,19 @@ export function Loading({ side }: { side?: Side }) {
   );
 }
 
-export function Empty({ title, body, action, icon }: { title: string; body?: string; action?: ReactNode; icon?: ReactNode }) {
+export function Empty({ title, body, action, icon, side }: { title: string; body?: string; action?: ReactNode; icon?: ReactNode; side?: Side }) {
+  const c = useColors(side);
   return (
-    <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24, gap: 8 }}>
-      {icon}
+    <FadeIn style={{ alignItems: 'center', paddingVertical: 44, paddingHorizontal: 24, gap: 8 }}>
+      {icon ? (
+        <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+          {icon}
+        </View>
+      ) : null}
       <Txt size={17} weight="700" center>{title}</Txt>
       {body ? <Txt muted center>{body}</Txt> : null}
       {action ? <View style={{ marginTop: 10, alignSelf: 'stretch' }}>{action}</View> : null}
-    </View>
+    </FadeIn>
   );
 }
 
@@ -273,19 +284,20 @@ export function ListItem({ title, detail, icon, onPress, right, danger }: { titl
 export function IconButton({ icon, onPress, label, side, glass, badge }: { icon: ReactNode; onPress?: () => void; label: string; side?: Side; glass?: boolean; badge?: boolean }) {
   const c = useColors(side);
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={6}
+      scaleTo={0.88}
       onPress={() => {
         tap();
         onPress?.();
       }}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: glass ? (c.dark ? 'rgba(18,20,28,0.85)' : 'rgba(251,251,239,0.88)') : c.card, borderWidth: glass ? 0 : 1, borderColor: c.border, opacity: pressed ? 0.7 : 1 })}
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: glass ? (c.dark ? 'rgba(18,20,28,0.85)' : 'rgba(251,251,239,0.88)') : c.card, borderWidth: glass ? 0 : 1, borderColor: c.border }}
     >
       {icon}
       {badge ? <View style={{ position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: c.primary, borderWidth: 2, borderColor: c.card }} /> : null}
-    </Pressable>
+    </PressScale>
   );
 }
 

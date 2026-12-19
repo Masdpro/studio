@@ -9,7 +9,9 @@ import { ALL_PLACES, FilterField, FilterSheet, HomeSearch, LocationPicker, Picke
 import { GettingStarted } from '@/components/GettingStarted';
 import { useQuickTour } from '@/components/QuickTour';
 import { SpotlightTour, TourTarget, type TourStep } from '@/components/Spotlight';
-import { Empty, ErrorNote, Loading, Row, Txt, tap } from '@/components/ui';
+import { Empty, ErrorNote, Row, Txt, tap } from '@/components/ui';
+import { FadeIn, ProductGridSkeleton, ServiceListSkeleton } from '@/components/motion';
+import { noteScroll } from '@/lib/scroll-activity';
 import { BOOKING_STATUS, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
 import { distanceKm, useProviderDistances, useShopDistances } from '@/lib/distance';
@@ -149,6 +151,8 @@ function ShopHome() {
         keyExtractor={(r) => r[0].id}
         onEndReached={() => setShown((n) => (n < products.length ? n + 24 : n))}
         onEndReachedThreshold={1.5}
+        onScroll={noteScroll}
+        scrollEventThrottle={64}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={c.primary} colors={[c.primary]} />}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -161,7 +165,6 @@ function ShopHome() {
               </TourTarget>
               {!search ? <GettingStarted /> : null}
               {error ? <View style={{ marginTop: 14 }}><ErrorNote error={error} onRetry={refetch} /></View> : null}
-              {isLoading ? <Loading /> : null}
             </View>
             {stores.length ? (
               <View style={{ marginBottom: 26 }}>
@@ -172,13 +175,16 @@ function ShopHome() {
               </View>
             ) : null}
             <Title icon={<ShoppingBag size={22} color={c.primary} />} title="Explore Local Items" />
+            {isLoading ? <ProductGridSkeleton width={w} pad={PAD} /> : null}
             {!isLoading && !products.length ? <Empty title="No items found" body="Try adjusting your search or filters." /> : null}
           </View>
         }
         renderItem={({ item, index }) => (
           <Row gap={12} style={{ paddingHorizontal: PAD, marginBottom: 12, alignItems: 'stretch' }}>
             {item.map((p, n) => (
-              <ProductCard key={p.id} tour={index === 0 && n === 0} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={kmFor(p.vendorId)} onAdd={quick.add} added={quick.added === p.id} />
+              <FadeIn key={p.id} delay={Math.min(index, 4) * 70 + n * 40}>
+                <ProductCard tour={index === 0 && n === 0} p={p} vendor={vendorById.get(p.vendorId)} width={w} km={kmFor(p.vendorId)} onAdd={quick.add} added={quick.added === p.id} />
+              </FadeIn>
             ))}
           </Row>
         )}
@@ -292,6 +298,8 @@ function BookHome() {
         data={listings}
         keyExtractor={(l) => l.s.id}
         style={{ backgroundColor: c.bg }}
+        onScroll={noteScroll}
+        scrollEventThrottle={64}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={c.primary} colors={[c.primary]} />}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -301,17 +309,17 @@ function BookHome() {
             <View style={{ paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 22, gap: 16 }}>
               <HomeSearch side="book" value={search} onChange={setSearch} placeholder="Search services…" activeCount={active} onFilters={() => setFilters(true)} />
               {error ? <ErrorNote error={error} onRetry={refetch} /> : null}
-              {isLoading ? <Loading /> : null}
               <NextBooking />
             </View>
             <Title icon={<Sparkles size={22} color={c.primary} />} title="Explore Local Services" />
+            {isLoading ? <ServiceListSkeleton pad={PAD} /> : null}
             {!isLoading && !listings.length ? <Empty title="No services found" body="Try adjusting your search or filters to see more results." /> : null}
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: PAD, marginBottom: 16 }}>
+        renderItem={({ item, index }) => (
+          <FadeIn delay={Math.min(index, 4) * 70} style={{ paddingHorizontal: PAD, marginBottom: 16 }}>
             <ServiceCard p={item.p} s={item.s} km={kmOf(item.p)} />
-          </View>
+          </FadeIn>
         )}
       />
       <FilterSheet

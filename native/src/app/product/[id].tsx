@@ -3,9 +3,12 @@ import { ArrowLeft, Minus, Plus, Store, Truck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { percentOff, priceOf, RegisteredBadge } from '@/components/cards';
+import { MiniProductCard, percentOff, priceOf, RegisteredBadge } from '@/components/cards';
+import { useCatalog } from '@/lib/query';
+import type { Product } from '@/lib/types';
 import { ProductVideo } from '@/components/ProductVideo';
-import { Button, Chip, Empty, IconButton, Img, Loading, Row, Screen, Txt, H1 } from '@/components/ui';
+import { Button, Chip, Empty, IconButton, Img, Row, Screen, Txt, H1 } from '@/components/ui';
+import { Skeleton } from '@/components/motion';
 import { useCart } from '@/lib/cart';
 import { initials } from '@/lib/service-categories';
 import { stockFor, useProduct } from '@/lib/shop';
@@ -13,6 +16,40 @@ import { useColors } from '@/lib/side';
 import { naira, radius } from '@/lib/theme';
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+const nameWords = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+
+/** "More from this shop" and "Similar items" under a product, from what's already loaded for Home. */
+function MoreProducts({ p }: { p: Product }) {
+  const { data } = useCatalog();
+  if (!data) return null;
+  const live = data.products.filter((x) => x.id !== p.id && !x.paused);
+  const fromShop = live.filter((x) => x.vendorId === p.vendorId).slice(0, 10);
+  const mine = nameWords(p.name);
+  const similar = live
+    .filter((x) => x.vendorId !== p.vendorId)
+    .map((x) => ({ x, score: (p.category && x.category === p.category ? 2 : 0) + [...nameWords(x.name)].filter((w) => mine.has(w)).length }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
+    .map((r) => r.x);
+  const row = (title: string, list: Product[]) =>
+    list.length ? (
+      <View style={{ gap: 10 }}>
+        <Txt side="shop" size={17} weight="800" style={{ paddingHorizontal: 20 }}>{title}</Txt>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
+          {list.map((x) => <MiniProductCard key={x.id} p={x} />)}
+        </ScrollView>
+      </View>
+    ) : null;
+  if (!fromShop.length && !similar.length) return null;
+  return (
+    <View style={{ gap: 22, marginTop: 26 }}>
+      {row('More from this shop', fromShop)}
+      {row('Similar items', similar)}
+    </View>
+  );
+}
 
 function Tile({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   const c = useColors('shop');
@@ -42,9 +79,20 @@ export default function ProductScreen() {
 
   if (!p)
     return (
-      <Screen side="shop" edges={[]}>
+      <Screen side="shop" edges={[]} padded={!loading}>
         <Stack.Screen options={{ headerShown: true, title: '' }} />
-        {loading ? <Loading /> : <Empty title="Product not found" body="It may have sold out or been removed." />}
+        {loading ? (
+          <View style={{ gap: 14 }}>
+            <Skeleton side="shop" height={Math.min(width, 520)} radius={0} />
+            <View style={{ paddingHorizontal: 20, gap: 12 }}>
+              <Skeleton side="shop" height={22} width="70%" />
+              <Skeleton side="shop" height={18} width="35%" />
+              <Skeleton side="shop" height={12} width="90%" />
+              <Skeleton side="shop" height={12} width="80%" />
+              <Skeleton side="shop" height={52} radius={14} style={{ marginTop: 10 }} />
+            </View>
+          </View>
+        ) : <Empty title="Product not found" body="It may have sold out or been removed." />}
       </Screen>
     );
 
@@ -174,6 +222,7 @@ export default function ProductScreen() {
           <Tile icon={<Store size={20} color={c.text} />} title="Pickup" body="Collect from the shop" />
         </Row>
       </View>
+      <MoreProducts p={p} />
       <View style={{ height: 8, borderRadius: radius.sm }} />
     </Screen>
   );

@@ -10,6 +10,7 @@ import { useColors } from '@/lib/side';
 import { categoryLabel, initials } from '@/lib/service-categories';
 import { naira, radius } from '@/lib/theme';
 import type { Product, PublicProvider, PublicService, Vendor } from '@/lib/types';
+import { Bounce, PressScale } from './motion';
 import { TourTarget } from './Spotlight';
 import { Img, Row, Txt } from './ui';
 
@@ -82,11 +83,12 @@ export function ProductCard({ p, vendor, width, km, onAdd, added, tour }: { p: P
   const open = () => router.push(`/product/${p.id}?vendor=${p.vendorId}`);
   const where = km != null ? `${formatDistance(km)} away` : vendor ? vendor.city || vendor.locationTag || '' : '';
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={`${p.name}, ${naira(priceOf(p))}`}
       onPress={open}
-      style={({ pressed }) => ({ width, backgroundColor: c.card, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, overflow: 'hidden', opacity: pressed ? 0.88 : 1 })}
+      scaleTo={0.97}
+      style={{ width, backgroundColor: c.card, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}
     >
       {mark('product', <View>
         <Img uri={p.imageUrl} style={{ width, height: width * 0.92, opacity: out ? 0.55 : 1 }} radius={0} />
@@ -123,19 +125,46 @@ export function ProductCard({ p, vendor, width, km, onAdd, added, tour }: { p: P
           {off ? <Txt size={11} muted side="shop" style={{ textDecorationLine: 'line-through' }}>{naira(p.price)}</Txt> : null}
         </Row>
         {onAdd ? mark('add-to-cart', 
-          <Pressable
+          <PressScale
             accessibilityRole="button"
             accessibilityLabel={out ? 'Sold out' : choose ? `Choose options for ${p.name}` : `Add ${p.name} to cart`}
             disabled={out}
+            scaleTo={0.92}
             onPress={() => onAdd(p)}
-            style={({ pressed }) => ({ height: 38, borderRadius: 10, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: out ? 0.45 : pressed ? 0.85 : 1 })}
+            style={{ height: 38, borderRadius: 10, backgroundColor: added ? c.primary : c.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: out ? 0.45 : 1 }}
           >
-            {added ? <Check size={15} color={c.onAccent} /> : <ShoppingCart size={15} color={c.onAccent} />}
-            <Txt size={13} weight="700" color={c.onAccent} numberOfLines={1}>{out ? 'Sold out' : added ? 'Added' : choose ? 'Choose options' : 'Add to Cart'}</Txt>
-          </Pressable>,
+            <Bounce value={added ? 1 : 0}>{added ? <Check size={15} color={c.onPrimary} /> : <ShoppingCart size={15} color={c.onAccent} />}</Bounce>
+            <Txt size={13} weight="700" color={added ? c.onPrimary : c.onAccent} numberOfLines={1}>{out ? 'Sold out' : added ? 'Added' : choose ? 'Choose options' : 'Add to Cart'}</Txt>
+          </PressScale>,
         ) : null}
       </View>
-    </Pressable>
+    </PressScale>
+  );
+}
+
+/** A small product tile for side-scrolling rows ("More from this shop"): photo, name and price. */
+export function MiniProductCard({ p, width = 140 }: { p: Product; width?: number }) {
+  const c = useColors('shop');
+  const off = percentOff(p);
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={`${p.name}, ${naira(priceOf(p))}`}
+      scaleTo={0.96}
+      onPress={() => router.push(`/product/${p.id}?vendor=${p.vendorId}`)}
+      style={{ width, backgroundColor: c.card, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}
+    >
+      <Img uri={p.imageUrl} style={{ width, height: width * 0.9, opacity: p.stock === 0 ? 0.55 : 1 }} radius={0} />
+      {off ? (
+        <View style={{ position: 'absolute', top: 6, left: 6, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 }}>
+          <Txt size={10} weight="800" color={c.onPrimary}>{off}</Txt>
+        </View>
+      ) : null}
+      <View style={{ padding: 8, gap: 2 }}>
+        <Txt side="shop" size={12} weight="700" numberOfLines={1}>{p.name}</Txt>
+        <Txt side="shop" size={13} weight="800" color={c.primary}>{naira(priceOf(p))}</Txt>
+      </View>
+    </PressScale>
   );
 }
 
@@ -195,15 +224,16 @@ export function ServiceCard({ p, s, km, width, compact }: { p: PublicProvider; s
           <Images size={15} color={c.text} />
           <Txt side="book" size={13} weight="600">{s.portfolioCount ? `View portfolio (${s.portfolioCount})` : 'No portfolio yet'}</Txt>
         </Pressable>
-        <Pressable
+        <PressScale
           accessibilityRole="button"
           accessibilityLabel={`Book ${s.name}`}
+          scaleTo={0.95}
           onPress={() => router.push(`/book/${s.id}?provider=${p.slug}`)}
-          style={({ pressed }) => ({ height: 42, borderRadius: 10, backgroundColor: c.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}
+          style={{ height: 44, borderRadius: 12, backgroundColor: c.dark ? '#ffffff' : c.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, shadowColor: '#ffffff', shadowOpacity: c.dark ? 0.18 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }}
         >
-          <CalendarCheck size={15} color={c.onInk} />
-          <Txt size={14} weight="800" color={c.onInk}>Book</Txt>
-        </Pressable>
+          <CalendarCheck size={16} color={c.dark ? '#0b0d13' : c.onInk} />
+          <Txt size={15} weight="800" color={c.dark ? '#0b0d13' : c.onInk}>Book now</Txt>
+        </PressScale>
       </View>
     </View>
   );

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { Pressable, View } from 'react-native';
+import { BellRing } from 'lucide-react-native';
 import { Button, Empty, ErrorNote, Loading, Row, Screen, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/format';
@@ -26,7 +27,7 @@ export default function Notifications() {
       {unread ? <Button small kind="ghost" title="Mark all as read" style={{ alignSelf: 'flex-end', marginBottom: 8 }} onPress={() => api('/api/notifications', { method: 'PATCH' }).then(() => q.refetch())} /> : null}
       <ErrorNote error={q.error} onRetry={q.refetch} />
       {q.isLoading ? <Loading /> : null}
-      {q.data && !list.length ? <Empty title="You’re all caught up" /> : null}
+      {q.data && !list.length ? <Empty icon={<BellRing size={36} color={c.primary} />} title="You’re all caught up" body="Order updates, bookings and messages show up here." /> : null}
       {list.map((n) => (
         <Pressable key={n.id} onPress={() => open(n)} style={({ pressed }) => ({ paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border, opacity: pressed ? 0.6 : 1 })}>
           <Row gap={10} style={{ alignItems: 'flex-start' }}>

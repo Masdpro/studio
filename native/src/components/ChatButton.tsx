@@ -1,10 +1,12 @@
 import { router, usePathname } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Platform, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGet } from '@/lib/query';
 import { useSession } from '@/lib/session';
 import { useSide } from '@/lib/side';
+import { useScrolling } from '@/lib/scroll-activity';
 import { tap } from './ui';
 
 // Screens with the bottom tab bar (the button sits just above it there).
@@ -13,8 +15,8 @@ const WITH_TABS = new Set(['/', '/activity', '/cart', '/account', '/vendor']);
 const HIDDEN = [/^\/chat/, /^\/messages\//, /^\/sign-in/, /^\/register/, /^\/checkout/, /^\/welcome/, /^\/setup/, /^\/get-started/, /^\/auth/, /^\/pin-setup/];
 
 /**
- * The chat button that floats on every screen: messages and Help & support. It is see-through so it
- * never hides what's under it; a dot shows unread messages.
+ * The chat button that floats on every screen: messages and Help & support. It is see-through, slips
+ * aside while you scroll so it never sits on a button you want, and a dot shows unread messages.
  */
 export function ChatButton() {
   const path = usePathname();
@@ -22,6 +24,11 @@ export function ChatButton() {
   const { c, side } = useSide();
   const insets = useSafeAreaInsets();
   const hidden = HIDDEN.some((r) => r.test(path));
+  const scrolling = useScrolling();
+  const away = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(away, { toValue: scrolling ? 1 : 0, useNativeDriver: Platform.OS !== 'web', speed: 16, bounciness: scrolling ? 0 : 8 }).start();
+  }, [scrolling, away]);
   const notes = useGet<{ unread: number }>(['messages-unread'], user && !hidden ? '/api/messages' : null, { refetchInterval: 30000 });
   const support = useGet<{ unread: number }>(['support-unread'], user && !hidden ? '/api/support/ticket?peek=1' : null, { refetchInterval: 30000 });
   if (hidden) return null;
@@ -29,7 +36,7 @@ export function ChatButton() {
   const bottom = WITH_TABS.has(path) ? 68 + Math.max(insets.bottom, 12) + 4 + 12 : insets.bottom + 96;
   const unread = (notes.data?.unread ?? 0) + (support.data?.unread ?? 0) > 0;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, bottom }}>
+    <Animated.View pointerEvents={scrolling ? 'none' : 'box-none'} style={{ position: 'absolute', right: 14, bottom, opacity: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: away.interpolate({ inputRange: [0, 1], outputRange: [0, 72] }) }] }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={unread ? 'Chat and help, new messages' : 'Chat and help'}
@@ -50,8 +57,8 @@ export function ChatButton() {
         })}
       >
         <MessageCircle color={side === 'shop' ? '#ffffff' : '#0b0d13'} size={24} strokeWidth={2.2} />
-        {unread ? <View style={{ position: 'absolute', top: 9, right: 10, width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger, borderWidth: 2, borderColor: '#ffffff' }} /> : null}
+        {unread ? <Animated.View style={{ position: 'absolute', top: 9, right: 10, width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger, borderWidth: 2, borderColor: '#ffffff' }} /> : null}
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }

@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { Bike, ChevronRight, PackageCheck, ShoppingBag, Store, Truck } from 'lucide-react-native';
+import { Bike, CalendarCheck, ChevronRight, PackageCheck, Receipt, ShoppingBag, Store, Truck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ErrandRequestSheet } from '@/components/ErrandRequest';
 import { SignInPrompt } from '@/components/SignInPrompt';
-import { Card, Empty, ErrorNote, H1, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
+import { Button, Card, Empty, ErrorNote, H1, Img, Loading, Pill, Row, Screen, Txt } from '@/components/ui';
 import { BOOKING_STATUS, ERRAND_STATUS, orderStatus, when } from '@/lib/format';
 import { useCatalog, useGet } from '@/lib/query';
 import { useSession } from '@/lib/session';
@@ -151,6 +151,8 @@ function Orders() {
       {loading ? <Loading /> : null}
       {!loading && !rows.length ? (
         <Empty
+          icon={show === 'errands' ? <Bike size={36} color={c.primary} /> : <Receipt size={36} color={c.primary} />}
+          action={show === 'errands' ? undefined : <Button title="Start shopping" onPress={() => router.navigate('/')} />}
           title={show === 'errands' ? 'No errands yet' : 'No orders yet'}
           body={show === 'errands' ? 'Ask a rider to buy something for you, and it shows here.' : 'Your orders and errands show here once you place them.'}
         />
@@ -193,7 +195,7 @@ function Bookings() {
       <H1>Your bookings</H1>
       <ErrorNote error={q.error} onRetry={q.refetch} />
       {q.isLoading ? <Loading /> : null}
-      {!q.isLoading && !list.length ? <Empty title="No bookings yet" body="Book a service and it shows here, with your code for the end of the job." /> : null}
+      {!q.isLoading && !list.length ? <Empty icon={<CalendarCheck size={36} color={c.primary} />} title="No bookings yet" body="Book a service and it shows here, with your code for the end of the job." /> : null}
       {upcoming.length ? <Txt weight="700" muted style={{ marginTop: 16, marginBottom: 8 }}>COMING UP</Txt> : null}
       {upcoming.map(item)}
       {past.length ? <Txt weight="700" muted style={{ marginTop: 16, marginBottom: 8 }}>PAST</Txt> : null}

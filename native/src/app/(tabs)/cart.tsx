@@ -21,7 +21,7 @@ export default function Cart() {
     return (
       <Screen tabs>
         <H1>Cart</H1>
-        <Empty icon={<ShoppingBag color={c.muted} size={42} />} title="Your cart is empty" body="Add products from shops near you." action={<Button title="Start shopping" onPress={() => router.navigate('/')} />} />
+        <Empty icon={<ShoppingBag color={c.primary} size={36} />} title="Your cart is empty" body="Add products from shops near you." action={<Button title="Start shopping" onPress={() => router.navigate('/')} />} />
       </Screen>
     );
   }
