@@ -4,6 +4,10 @@
 #   Artifacts). With the upload-key secrets set, it also builds the signed .aab for Google Play.
 # - iPhone: builds the app for the iPhone simulator, to check it compiles. App Store builds need an Apple
 #   developer account (see native/README.md).
+# - Over-the-air update: with the EXPO_TOKEN secret set, each push also publishes the new app code to Expo
+#   (channel "production"), so installed apps pick it up without a new APK. Skipped when the push changes
+#   native parts (package.json, app.json, plugins/, modules/): those need a new build, and the app's
+#   "version" in app.json must go up so old installs don't load code they can't run.
 name: Phone app
 
 on:
@@ -28,6 +32,45 @@ jobs:
       - run: npx tsc --noEmit
       - name: Bundle the app code for Android and iPhone
         run: npx expo export --platform android --platform ios --output-dir /tmp/export
+
+  update:
+    needs: check
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide whether this push can go over the air
+        id: ota
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN is not set; skipping."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE=HEAD~1; fi
+          if git diff --name-only "$BEFORE" HEAD -- package.json package-lock.json app.json app.config.js plugins modules | grep -q .; then
+            echo "Native parts changed: this needs a new build, not an over-the-air update."; echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: ${{ steps.ota.outputs.go == 'yes' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - if: ${{ steps.ota.outputs.go == 'yes' }}
+        run: npm ci
+      - name: Publish the update
+        if: ${{ steps.ota.outputs.go == 'yes' }}
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: npx eas-cli@latest update --channel production --platform all --message "$(printf '%s' "$MESSAGE" | head -1)" --non-interactive
 
   android:
     needs: check

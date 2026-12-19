@@ -18,6 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ChatButton } from '@/components/ChatButton';
 import { CartProvider } from '@/lib/cart';
 import { PushNotifications } from '@/lib/push';
+import { AppUpdates } from '@/lib/app-updates';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
 import { SideProvider, useSide } from '@/lib/side';
@@ -67,6 +68,7 @@ function Navigator() {
     <>
       <StatusBar style={c.dark ? 'light' : 'dark'} />
       <PushNotifications />
+      <AppUpdates />
       <PinPrompt />
       <Stack
         screenOptions={{
