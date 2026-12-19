@@ -6,6 +6,7 @@ import { ArrowRight, Loader2, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { InfoTip } from '@/components/ui/info-tip';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type Summary = { balance: number; totalEarned: number; totalWithdrawn: number; withdrawable: number };
 const naira = (n: number) => `${n < 0 ? '−' : ''}₦${Math.abs(n).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
@@ -15,6 +16,8 @@ export function VendorWalletWidget() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [pending, setPending] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [tick, setTick] = useState(0);
+  useLiveRefresh(() => setTick((n) => n + 1));
 
   useEffect(() => {
     fetch('/api/wallet/payouts')
@@ -26,7 +29,7 @@ export function VendorWalletWidget() {
         }
       })
       .finally(() => setLoaded(true));
-  }, []);
+  }, [tick]);
 
   return (
     <Card>

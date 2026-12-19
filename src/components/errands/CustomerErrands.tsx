@@ -10,6 +10,7 @@ import { CreateErrandRequestForm } from '@/components/errands/CreateErrandReques
 import { ClipboardList, PlusCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { InfoTip } from '@/components/ui/info-tip';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type QuoteWithAgentName = ErrandQuote & { agentName: string };
 
@@ -30,8 +31,8 @@ export function CustomerErrands({ embedded = false }: { embedded?: boolean }) {
   const [selectedErrandForQuotes, setSelectedErrandForQuotes] = useState<ErrandRequest | null>(null);
   const [quotesForSelectedErrand, setQuotesForSelectedErrand] = useState<QuoteWithAgentName[]>([]);
 
-  const loadErrands = useCallback(async () => {
-    setIsLoading(true);
+  const loadErrands = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) setIsLoading(true);
     try {
       const res = await fetch('/api/errands');
       if (!res.ok) throw new Error('Failed to load errands.');
@@ -59,6 +60,7 @@ export function CustomerErrands({ embedded = false }: { embedded?: boolean }) {
       setIsLoading(false);
     }
   }, [toast]);
+  useLiveRefresh(loadErrands);
 
   useEffect(() => {
     if (!embedded && new URLSearchParams(window.location.search).has('new')) setFormOpen(true);

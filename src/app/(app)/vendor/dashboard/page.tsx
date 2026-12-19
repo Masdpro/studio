@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { InfoTip } from '@/components/ui/info-tip';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 export default function VendorDashboardPage() {
   const { user, role, roles, loading: authLoading } = useAuth();
@@ -43,8 +44,8 @@ export default function VendorDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const loadDashboard = useCallback(async () => {
-    setIsLoading(true);
+  const loadDashboard = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) setIsLoading(true);
     try {
       const [vendorRes, ordersRes] = await Promise.all([fetch('/api/vendor/profile'), fetch('/api/orders?as=vendor')]);
       if (vendorRes.ok) {
@@ -63,6 +64,7 @@ export default function VendorDashboardPage() {
       setIsLoading(false);
     }
   }, []);
+  useLiveRefresh(loadDashboard);
 
   useEffect(() => {
     if (!authLoading && user && roles.includes('vendor')) {

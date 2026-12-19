@@ -9,6 +9,7 @@ import { ArrowLeft, Bike, Loader2, Phone, Share2, ShoppingBag } from 'lucide-rea
 import { Button } from '@/components/ui/button';
 import type { OrderTracking } from '@/lib/services/order-tracking';
 import { cn } from '@/lib/utils';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 const TrackingMap = dynamic(() => import('@/components/orders/TrackingMap').then((m) => m.TrackingMap), {
   ssr: false,
@@ -37,6 +38,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ orderId: 
       setError(e instanceof Error ? e.message : 'Could not load tracking.');
     }
   }, [orderId]);
+  useLiveRefresh(load);
 
   useEffect(() => {
     load();

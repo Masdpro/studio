@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { appRouteFor } from './links';
 import { useSession } from './session';
 import { rememberThisPhone } from './push-token';
+import { checkForChanges, refreshEverything } from './live';
 
 /**
  * Push notifications: after sign-in the phone asks once for permission, then sends its Expo push token
@@ -88,9 +89,10 @@ export function PushNotifications() {
     // Opened the app by tapping a notification while it was closed.
     once(Notifications.getLastNotificationResponse());
     const tapped = Notifications.addNotificationResponseReceivedListener(once);
-    // A notification arrived while the app is open: refresh the lists it affects.
+    // A notification arrived while the app is open: refresh everything on screen (an approval, an order…).
     const received = Notifications.addNotificationReceivedListener(() => {
-      void qc.invalidateQueries({ queryKey: ['notifications'] });
+      refreshEverything();
+      checkForChanges();
     });
     return () => {
       tapped.remove();

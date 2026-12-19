@@ -13,6 +13,7 @@ import { LiveSelfieCheck } from '@/components/account/LiveSelfieCheck';
 import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
 import { rules } from '@/lib/field-rules';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 /**
  * Where each business goes the moment its identity check is complete: the next step of its setup.
@@ -99,6 +100,7 @@ export function AccountVerification({ focus }: { focus?: 'vendor' | 'delivery_ag
       if (finished) router.push(AFTER_VERIFY[finished.role]!);
     }
   }, [router]);
+  useLiveRefresh(load);
   useEffect(() => {
     load();
     // Keep it live: steps done in the app (or another tab) show up here within a few seconds.

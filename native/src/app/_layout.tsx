@@ -19,6 +19,7 @@ import { ChatButton } from '@/components/ChatButton';
 import { CartProvider } from '@/lib/cart';
 import { PushNotifications } from '@/lib/push';
 import { AppUpdates } from '@/lib/app-updates';
+import { LiveUpdates } from '@/lib/live';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
 import { SideProvider, useSide } from '@/lib/side';
@@ -69,6 +70,7 @@ function Navigator() {
       <StatusBar style={c.dark ? 'light' : 'dark'} />
       <PushNotifications />
       <AppUpdates />
+      <LiveUpdates />
       <PinPrompt />
       <Stack
         screenOptions={{

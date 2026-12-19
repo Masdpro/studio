@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { LIVE_EVENT } from '@/hooks/use-live-refresh';
 import { Check, ChevronRight } from 'lucide-react';
 import type { BusinessSetup, SetupStepId } from '@/lib/services/business-setup';
 
@@ -36,7 +37,8 @@ export function BusinessSetupGuide({ kind, welcome }: { kind: Kind; welcome?: bo
     load();
     // Back on this tab after doing a step elsewhere: tick it off.
     window.addEventListener('focus', load);
-    return () => { live = false; window.removeEventListener('focus', load); };
+    window.addEventListener(LIVE_EVENT, load);
+    return () => { live = false; window.removeEventListener('focus', load); window.removeEventListener(LIVE_EVENT, load); };
   }, [kind]);
   if (!setup || setup.complete) return null;
   const next = setup.steps.find((s) => !s.done && LINKS[s.id].href) ?? setup.steps.find((s) => !s.done);

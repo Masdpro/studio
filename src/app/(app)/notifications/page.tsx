@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BellRing, CheckCheck, Trash2, ArrowLeft, Loader2, Receipt, Activity, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type Category = NonNullable<AppNotification['category']>;
 
@@ -23,8 +24,8 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const loadNotifications = useCallback(() => {
-    setIsLoading(true);
+  const loadNotifications = useCallback((quiet?: unknown) => {
+    if (quiet !== true) setIsLoading(true);
     fetch('/api/notifications')
       .then((res) => (res.ok ? res.json() : { notifications: [] }))
       .then((data) => {
@@ -36,6 +37,7 @@ export default function NotificationsPage() {
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications]);
+  useLiveRefresh(loadNotifications);
 
   const handleMarkAsRead = (id: string) => {
     setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));

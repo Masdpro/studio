@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Search, ShoppingBasket } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { InfoTip } from '@/components/ui/info-tip';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 export default function BrowseErrandsPage() {
   const [availableErrands, setAvailableErrands] = useState<ErrandRequest[]>([]);
@@ -20,8 +21,8 @@ export default function BrowseErrandsPage() {
   const [isQuoteDialogOpen, setIsQuoteDialogOpen] = useState(false);
   const [selectedErrandForQuote, setSelectedErrandForQuote] = useState<ErrandRequest | null>(null);
 
-  const loadErrands = useCallback(async () => {
-    setIsLoading(true);
+  const loadErrands = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) setIsLoading(true);
     try {
       const res = await fetch('/api/errands?as=agent');
       if (!res.ok) throw new Error('Failed to load available errands.');
@@ -37,6 +38,7 @@ export default function BrowseErrandsPage() {
       setIsLoading(false);
     }
   }, [toast]);
+  useLiveRefresh(loadErrands);
 
   useEffect(() => {
     loadErrands();

@@ -14,6 +14,7 @@ import { naira, whenLabel } from '@/lib/booking-time';
 import { BookingStatusBadge } from '@/components/services/BookingStatusBadge';
 import { MoveDialog } from '@/components/services/MoveDialog';
 import { BookingReview } from '@/components/reviews/BookingReview';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type Booking = {
   id: string; serviceId: string; providerId: string; providerName: string; providerSlug: string; providerAddress: string; serviceName: string; startsAt: string; endsAt: string; location: 'shop' | 'home';
@@ -32,6 +33,7 @@ export default function MyBookingsPage() {
     const res = await fetch('/api/bookings', { cache: 'no-store' });
     setList(res.ok ? (await res.json()).bookings : []);
   }, []);
+  useLiveRefresh(load);
   useEffect(() => { if (user) load(); else if (!loading) setList([]); }, [user, loading, load]);
 
   if (!loading && !user) return <p className="py-16 text-center">Please <Link className="underline" href="/auth/login?callbackUrl=/bookings">sign in</Link> to see your bookings.</p>;

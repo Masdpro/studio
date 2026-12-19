@@ -20,6 +20,7 @@ import { DeliveryCodeDialog } from '@/components/orders/DeliveryCode';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/context/AuthContext';
 import { InfoTip } from '@/components/ui/info-tip';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 export default function DeliveryAgentDashboardPage() {
   const { user, role, roles, loading: authLoading } = useAuth();
@@ -33,8 +34,8 @@ export default function DeliveryAgentDashboardPage() {
 
   const { toast } = useToast();
 
-  const loadDashboard = useCallback(async () => {
-    setIsLoading(true);
+  const loadDashboard = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) setIsLoading(true);
     try {
       const [agentRes, ordersRes] = await Promise.all([fetch('/api/delivery-agent/profile'), fetch('/api/orders?as=agent')]);
       if (agentRes.ok) {
@@ -53,6 +54,7 @@ export default function DeliveryAgentDashboardPage() {
       setIsLoading(false);
     }
   }, []);
+  useLiveRefresh(loadDashboard);
 
   useEffect(() => {
     if (!authLoading && user && roles.includes('delivery_agent')) {

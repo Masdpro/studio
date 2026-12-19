@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import type { VerificationState } from '@/components/account/AccountVerification';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 /**
  * Vendors / agents may only use their tools once an admin has approved them. Each role is approved
@@ -16,6 +17,9 @@ export function useTradingStatus(role?: 'vendor' | 'delivery_agent' | 'provider'
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const applies = !!user && (isVendor || isAgent || isProvider);
   const userId = user?.id ?? null;
+  // Reload when something changes (an approval, say), so the menus and pages unlock straight away.
+  const [tick, setTick] = useState(0);
+  useLiveRefresh(() => setTick((n) => n + 1));
   useEffect(() => {
     if (!applies || !userId) return;
     let off = false;
@@ -33,7 +37,7 @@ export function useTradingStatus(role?: 'vendor' | 'delivery_agent' | 'provider'
     return () => {
       off = true;
     };
-  }, [applies, userId]);
+  }, [applies, userId, tick]);
   const loaded = !loading && (!applies || loadedFor === userId);
   const known = loadedFor === userId && !!state;
   const forRole = role ? state?.tradingRoles?.find((r) => r.role === role) : undefined;

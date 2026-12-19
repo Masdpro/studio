@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CustomerErrands } from '@/components/errands/CustomerErrands';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 export default function CustomerOrdersPage() {
   const { user, loading: authLoading } = useAuth();
@@ -22,8 +23,8 @@ export default function CustomerOrdersPage() {
     if (new URLSearchParams(window.location.search).get('tab') === 'errands') setTab('errands');
   }, []);
 
-  const fetchOrders = useCallback(async () => {
-    setIsLoading(true);
+  const fetchOrders = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) setIsLoading(true);
     try {
       const res = await fetch('/api/orders');
       if (res.ok) {
@@ -38,6 +39,7 @@ export default function CustomerOrdersPage() {
       setIsLoading(false);
     }
   }, []);
+  useLiveRefresh(fetchOrders);
 
   useEffect(() => {
     if (!authLoading && user) {

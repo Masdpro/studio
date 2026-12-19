@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type Summary = { id: string; as: 'customer' | 'provider'; withName: string; withImage: string | null; providerSlug: string | null; last: { body: string; mine: boolean; at: string } | null; unread: boolean };
 type Case = { id: string; number: string; status: 'open' | 'closed'; lastAt: string; last: { body: string; mine: boolean } | null; unread: number };
@@ -49,6 +50,7 @@ function Messages() {
     setList(r.ok ? (await r.json()).conversations : []);
     if (s?.ok) setCases((await s.json()).cases ?? []);
   }, []);
+  useLiveRefresh(load);
   useEffect(() => { if (user) load(); }, [user, load]);
 
   // Coming from a business page or a booking: jump to the thread if there already is one.

@@ -17,6 +17,7 @@ import { MoveDialog } from '@/components/services/MoveDialog';
 import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
 import { rules } from '@/lib/field-rules';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 const CODE_RULES = { code: rules.digits(4, "the customer's code") };
 
@@ -45,6 +46,7 @@ export default function ProviderBookingsPage() {
       setNow(d.now);
     } else setList([]);
   }, []);
+  useLiveRefresh(load);
   useEffect(() => { if (user) load(); }, [user, load]);
   useEffect(() => { const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
 

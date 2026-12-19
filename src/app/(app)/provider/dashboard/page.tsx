@@ -15,6 +15,7 @@ import { naira, whenLabel } from '@/lib/booking-time';
 import { categoryLabel } from '@/lib/service-categories';
 import { InfoTip } from '@/components/ui/info-tip';
 import { ShopReviews } from '@/components/reviews/ShopReviews';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type Summary = {
   provider: { businessName: string; slug: string; category: string; area: string; city: string };
@@ -34,6 +35,8 @@ export default function ProviderDashboardPage() {
   const welcome = useWelcome();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  useLiveRefresh(() => setTick((n) => n + 1));
 
   useEffect(() => {
     if (!user || !roles.includes('provider')) return;
@@ -44,7 +47,7 @@ export default function ProviderDashboardPage() {
         setSummary(d.summary);
       })
       .catch((e) => setError(e.message));
-  }, [user, roles]);
+  }, [user, roles, tick]);
 
   if (loading || (user && roles.includes('provider') && !loaded)) return <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   if (!user || !roles.includes('provider')) {

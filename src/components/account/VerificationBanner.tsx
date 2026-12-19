@@ -6,12 +6,15 @@ import { usePathname } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import type { VerificationState } from '@/components/account/AccountVerification';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 /** A slim reminder shown to vendors/agents until they are fully verified. */
 export function VerificationBanner() {
   const { user, roles } = useAuth();
   const pathname = usePathname();
   const [state, setState] = useState<VerificationState | null>(null);
+  const [tick, setTick] = useState(0);
+  useLiveRefresh(() => setTick((n) => n + 1));
 
   useEffect(() => {
     if (!user || (!roles.includes('vendor') && !roles.includes('delivery_agent') && !roles.includes('provider'))) {
@@ -22,7 +25,7 @@ export function VerificationBanner() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setState(d?.state ?? null))
       .catch(() => {});
-  }, [user, roles, pathname]);
+  }, [user, roles, pathname, tick]);
 
   if (!state || pathname === '/shop' || pathname.startsWith('/account/verification')) return null;
   // Each role is approved on its own. Remind about a role that isn't cleared yet when nothing can

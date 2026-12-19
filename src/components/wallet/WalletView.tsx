@@ -16,6 +16,7 @@ import { openWallet } from '@/hooks/use-wallet-balance';
 import { FieldError } from '@/components/forms/FieldError';
 import { useFieldChecks } from '@/hooks/use-field-checks';
 import { rules } from '@/lib/field-rules';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type Entry = { id: string; type: string; amount: number; balanceAfter: number; fee: number | null; orderId: string | null; description: string; createdAt: number };
 type WithdrawalRow = { id: string; amount: number; fee: number; net: number; status: 'awaiting_approval' | 'awaiting_otp' | 'pending' | 'success' | 'failed' | 'reversed' | 'rejected'; failureReason: string | null; bankName: string; accountNumber: string; createdAt: number };
@@ -87,6 +88,7 @@ export function WalletView() {
     }
     if (p) setPayouts(p);
   }, []);
+  useLiveRefresh(loadAll);
 
   useEffect(() => {
     loadAll();
