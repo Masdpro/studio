@@ -24,7 +24,7 @@ import { Search as SearchLucide } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authHeaders, fileUrl } from '@/lib/api';
 import { FadeIn, PressScale } from './motion';
-import { noteScroll } from '@/lib/scroll-activity';
+import { noteScroll, registerScroller } from '@/lib/scroll-activity';
 import { useColors } from '@/lib/side';
 import { font, glassShadow, radius, TAB_BAR_SPACE, type Side, type Weight } from '@/lib/theme';
 
@@ -49,14 +49,24 @@ export const H2 = (p: TxtProps) => <Txt size={18} weight="800" {...p} style={[{ 
 export function Screen({ children, refreshing, onRefresh, scroll = true, padded = true, side, style, footer, edges = ['top'], tabs }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void; scroll?: boolean; padded?: boolean; side?: Side; style?: StyleProp<ViewStyle>; footer?: ReactNode; edges?: ('top' | 'bottom')[]; tabs?: boolean }) {
   const c = useColors(side);
   const insets = useSafeAreaInsets();
+  const scroller = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const offset = useRef(0);
+  useEffect(() => {
+    if (!scroll) return;
+    return registerScroller({ scrollBy: (dy) => scroller.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }) });
+  }, [scroll]);
   const pad = { paddingTop: edges.includes('top') ? insets.top + 12 : 14, paddingHorizontal: padded ? 20 : 0, paddingBottom: tabs && !footer ? TAB_BAR_SPACE : (edges.includes('bottom') ? insets.bottom : 0) + 24 };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {scroll ? (
         <ScrollView
+          ref={scroller as never}
           contentContainerStyle={[pad, style]}
           keyboardShouldPersistTaps="handled"
-          onScroll={noteScroll}
+          onScroll={(e) => {
+            offset.current = e.nativeEvent.contentOffset.y;
+            noteScroll();
+          }}
           scrollEventThrottle={64}
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.primary} colors={[c.primary]} /> : undefined}
         >

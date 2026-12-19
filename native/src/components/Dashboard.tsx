@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useColors } from '@/lib/side';
 import { font, type Side } from '@/lib/theme';
 import { Row, Txt, tap } from './ui';
+import { TourTarget } from './Spotlight';
 
 export type Shortcut = { icon: LucideIcon; label: string; onPress: () => void; badge?: number };
 
@@ -44,9 +45,11 @@ export function DashboardHeader({ side, title, subtitle, action, shortcuts }: { 
           <ChevronLeft color={c.text} size={24} />
         </RoundButton>
         {action && Action ? (
-          <RoundButton side={side} primary label={action.label} onPress={action.onPress}>
-            <Action color={c.onPrimary} size={24} strokeWidth={2.4} />
-          </RoundButton>
+          <TourTarget id="dash-action">
+            <RoundButton side={side} primary label={action.label} onPress={action.onPress}>
+              <Action color={c.onPrimary} size={24} strokeWidth={2.4} />
+            </RoundButton>
+          </TourTarget>
         ) : null}
       </Row>
       <Txt side={side} size={34} weight="800" style={{ letterSpacing: -0.8, marginTop: 18 }} numberOfLines={1}>{title}</Txt>
@@ -55,12 +58,12 @@ export function DashboardHeader({ side, title, subtitle, action, shortcuts }: { 
         {shortcuts.map((s) => {
           const Icon = s.icon;
           return (
+            <TourTarget key={s.label} id={`dash-${s.label.toLowerCase().replace(/\s+/g, '-')}`} style={{ width: '25%' }}>
             <Pressable
-              key={s.label}
               accessibilityRole="button"
               accessibilityLabel={s.badge ? `${s.label}, ${s.badge} new` : s.label}
               onPress={() => { tap(); s.onPress(); }}
-              style={({ pressed }) => ({ width: '25%', alignItems: 'center', gap: 7, opacity: pressed ? 0.7 : 1 })}
+              style={({ pressed }) => ({ alignItems: 'center', gap: 7, opacity: pressed ? 0.7 : 1 })}
             >
               <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: c.dark ? c.card : '#ffffff', borderWidth: 1, borderColor: c.border }}>
                 <Icon color={c.text} size={24} />
@@ -72,6 +75,7 @@ export function DashboardHeader({ side, title, subtitle, action, shortcuts }: { 
               </View>
               <Txt side={side} size={12} weight="600" color={c.muted} numberOfLines={1}>{s.label}</Txt>
             </Pressable>
+            </TourTarget>
           );
         })}
       </View>

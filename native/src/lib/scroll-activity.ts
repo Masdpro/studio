@@ -31,3 +31,20 @@ export function useScrolling() {
   }, []);
   return on;
 }
+
+/**
+ * The scrolling screen on top, so the guided tour can bring a part of the screen that's further down into
+ * view before pointing at it. Screens register as they mount; the newest one wins.
+ */
+type Scroller = { scrollBy: (dy: number) => void };
+const scrollers: Scroller[] = [];
+export function registerScroller(s: Scroller) {
+  scrollers.push(s);
+  return () => {
+    const i = scrollers.lastIndexOf(s);
+    if (i >= 0) scrollers.splice(i, 1);
+  };
+}
+export function activeScroller(): Scroller | undefined {
+  return scrollers[scrollers.length - 1];
+}

@@ -342,7 +342,6 @@ function BookHome() {
 
 /** The first-time tour: lights up the real buttons on Home one at a time and says what each does. */
 const HOME_TOUR: TourStep[] = [
-  { title: 'Welcome to Closebuy', body: 'Let’s take a minute to show you around, so you know where everything is. Tap Next to start.' },
   { target: 'side-switch', title: 'Shop or Book', body: 'Shop is for things you buy from shops and markets near you. Switch to Book for services like hair, nails, repairs and cleaning.' },
   { target: 'search', title: 'Search', body: 'Type what you need, like “cake” or “ankara”, or a shop’s name. The list updates as you type.' },
   { target: 'filters', title: 'Filters', body: 'Tap here to choose a city or area, use Near me, type an address, or see one shop’s items only.' },
@@ -351,8 +350,7 @@ const HOME_TOUR: TourStep[] = [
   { target: 'tab-cart', title: 'Cart and checkout', body: 'Check out here. Choose delivery (priced by distance, from ₦1,000) or pick it up yourself, then pay online or from your wallet.' },
   { target: 'tab-activity', title: 'Orders', body: 'Follow your order and your rider live, find your pickup code, or send a rider on an errand to buy something for you.' },
   { target: 'tab-account', title: 'Account and wallet', body: 'Your profile and your wallet live here. Top up to pay faster at checkout; refunds come back to your wallet.' },
-  { target: 'bell', title: 'Notifications', body: 'Order updates, booking reminders and messages from shops show up here.' },
-  { title: 'You’re all set', body: 'You can replay this tour any time from Account → App tour.' },
+  { target: 'bell', title: 'Notifications', body: 'Order updates, booking reminders and messages from shops show up here. You can replay this tour any time from Account → App tour.' },
 ];
 
 export default function Home() {

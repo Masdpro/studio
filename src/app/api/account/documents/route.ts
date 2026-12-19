@@ -7,7 +7,7 @@ import { db } from '@/db';
 import { verificationDocuments } from '@/db/schema';
 import { DOCUMENT_CONTENT_TYPES, MAX_DOCUMENT_BYTES, detectDocumentExtension } from '@/lib/uploads';
 import { deleteFile, saveFile } from '@/lib/storage';
-import { requiredDocumentsFor, resubmitRolesNeeding, type DocumentKind } from '@/lib/verification';
+import { DOCUMENT_LOCKED_MESSAGE, documentLocked, requiredDocumentsFor, resubmitRolesNeeding, type DocumentKind } from '@/lib/verification';
 
 /** Vendors and agents upload their ID / business documents here (multipart: "file" + "kind"). */
 export async function POST(request: Request) {
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
   if (!allowed.includes(kind)) return NextResponse.json({ error: 'That document type is not requested for your account.' }, { status: 400 });
   // Selfies come only from the live camera check (POST /api/account/liveness), never from a saved photo.
   if (kind === 'selfie') return NextResponse.json({ error: 'Take the live selfie check on the verification page instead of uploading a photo.' }, { status: 400 });
+  if (documentLocked(userId, kind)) return NextResponse.json({ error: DOCUMENT_LOCKED_MESSAGE, code: 'locked' }, { status: 403 });
   if (!(file instanceof File)) return NextResponse.json({ error: 'No file was provided.' }, { status: 400 });
   if (file.size > MAX_DOCUMENT_BYTES) return NextResponse.json({ error: 'File is too large. The limit is 5 MB.' }, { status: 413 });
 

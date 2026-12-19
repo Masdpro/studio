@@ -4,7 +4,7 @@ import { db } from '@/db';
 import { livenessChecks, verificationDocuments } from '@/db/schema';
 import { CONTENT_TYPES, detectImageExtension } from '@/lib/uploads';
 import { deleteFile, saveFile } from '@/lib/storage';
-import { requiredDocumentsFor, resubmitRolesNeeding } from '@/lib/verification';
+import { DOCUMENT_LOCKED_MESSAGE, documentLocked, requiredDocumentsFor, resubmitRolesNeeding } from '@/lib/verification';
 import { CHECK_TTL_MS, isLivenessStep, pickSteps, type LivenessStep } from '@/lib/liveness';
 
 /**
@@ -35,6 +35,7 @@ export function needsLiveSelfie(userId: string) {
 
 export function startLivenessCheck(userId: string, now = new Date()) {
   if (!needsLiveSelfie(userId)) throw new LivenessError('Only delivery agents take the live selfie check.', 403);
+  if (documentLocked(userId, 'selfie')) throw new LivenessError(DOCUMENT_LOCKED_MESSAGE, 403);
   const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
   const recent = db.select().from(livenessChecks).where(and(eq(livenessChecks.userId, userId), gte(livenessChecks.createdAt, hourAgo))).all();
   if (recent.length >= MAX_STARTS_PER_HOUR) throw new LivenessError('Too many tries in the last hour. Please wait a little and try again.', 429);

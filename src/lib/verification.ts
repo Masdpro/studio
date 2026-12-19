@@ -267,6 +267,20 @@ export function phoneVerificationRequired(): boolean {
   return phoneCodesConfigured();
 }
 
+/**
+ * Whether a document is locked: it's in, and every role that needs it has been approved. Approved
+ * documents can't be swapped (that would change what Closebuy checked); a role that's waiting or was
+ * sent back can still replace it.
+ */
+export function documentLocked(userId: string, kind: DocumentKind): boolean {
+  const has = db.select({ id: verificationDocuments.id }).from(verificationDocuments).where(and(eq(verificationDocuments.userId, userId), eq(verificationDocuments.kind, kind))).get();
+  if (!has) return false;
+  const needing = tradingRolesOf(userId).filter((r) => VERIFICATION_ROUTES[r]?.some((route) => route.documents.includes(kind)));
+  return needing.length > 0 && needing.every((r) => roleApproval(userId, r).status === 'approved');
+}
+
+export const DOCUMENT_LOCKED_MESSAGE = 'Your verification is approved, so this can’t be changed. If your details have changed, contact support from the chat button.';
+
 export function getVerificationState(userId: string) {
   const user = db.select().from(users).where(eq(users.id, userId)).get();
   if (!user) return null;
@@ -280,7 +294,8 @@ export function getVerificationState(userId: string) {
   const phoneOk = !phoneRequired || !!user.phoneVerifiedAt;
   const emailVerified = !!user.emailVerifiedAt;
   // `live`: taken with the live camera check instead of uploaded.
-  const docInfo = (kind: DocumentKind) => ({ kind, label: DOCUMENT_LABELS[kind], uploaded: submitted.has(kind), id: documents.find((d) => d.kind === kind)?.id ?? null, live: kind === 'selfie' });
+  // `locked`: approved, so it can't be replaced any more.
+  const docInfo = (kind: DocumentKind) => ({ kind, label: DOCUMENT_LABELS[kind], uploaded: submitted.has(kind), id: documents.find((d) => d.kind === kind)?.id ?? null, live: kind === 'selfie', locked: submitted.has(kind) && documentLocked(userId, kind) });
 
   // Each trading role has its own documents, review and approval.
   const tradingRoles = tradingRolesOf(userId).map((role) => {

@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useColors } from '@/lib/side';
 import { radius, type Side } from '@/lib/theme';
 import { Txt } from './ui';
+import { TourTarget } from './Spotlight';
 
 export function Stat({ label, value, side, tone }: { label: string; value: string | number; side?: Side; tone?: 'warn' }) {
   const c = useColors(side);
@@ -17,6 +18,7 @@ export function Stat({ label, value, side, tone }: { label: string; value: strin
 export function ApprovalBanner({ status, note, onPress, side }: { status?: string; note?: string | null; onPress: () => void; side?: Side }) {
   if (!status || status === 'approved') return null;
   return (
+    <TourTarget id="approval">
     <View style={{ backgroundColor: status === 'rejected' ? '#fde0e0' : '#fff1cc', borderRadius: radius.lg, padding: 14, marginTop: 12 }}>
       <Txt color="#3b2a00" weight="700">{status === 'rejected' ? 'Your verification needs changes' : 'Finish verification to start trading'}</Txt>
       {note ? <Txt color="#3b2a00" size={13} style={{ marginTop: 4 }}>{note}</Txt> : null}
@@ -24,5 +26,6 @@ export function ApprovalBanner({ status, note, onPress, side }: { status?: strin
         <Txt color="#b4471f" weight="700" style={{ marginTop: 8 }}>Open verification ›</Txt>
       </Pressable>
     </View>
+    </TourTarget>
   );
 }

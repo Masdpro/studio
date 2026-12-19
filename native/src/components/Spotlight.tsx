@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Row, Txt } from '@/components/ui';
 import { useColors } from '@/lib/side';
+import { activeScroller } from '@/lib/scroll-activity';
 import { font, radius, type Side } from '@/lib/theme';
 
 /**
@@ -46,11 +47,30 @@ function measure(id: string): Promise<Rect | null> {
   });
 }
 
-/** Waits (briefly) for a part of the screen to appear, e.g. while the shop list loads. */
+/**
+ * Waits (briefly) for a part of the screen to appear, e.g. while the shop list loads. A part that's further
+ * down the screen is scrolled into view first; one that still can't be fully shown is skipped.
+ */
 async function find(id: string, screenH: number, tries = 8): Promise<Rect | null> {
+  let scrolled = 0;
+  let lastY: number | null = null;
   for (let n = 0; n < tries; n++) {
     const r = await measure(id);
-    // Only if it's fully on screen (a card scrolled out of view is skipped).
+    // Scrolling didn't move it (it's in a fixed bar, like the tabs): use it where it is.
+    if (r && lastY !== null && Math.abs(r.y - lastY) < 2 && r.y >= 0 && r.y + r.height <= screenH) return r;
+    if (r && r.y >= 0 && r.y + r.height <= screenH - 110) return r;
+    // Above or below what's showing: scroll it into view (at most a few times).
+    if (r && (r.y < 0 || r.y + r.height > screenH - 110) && r.height < screenH * 0.7 && scrolled < 3) {
+      const s = activeScroller();
+      if (s) {
+        scrolled++;
+        lastY = r.y;
+        // Bring it to about a third of the way down, leaving room for the note under it.
+        s.scrollBy(r.y - screenH * 0.28);
+        await new Promise((ok) => setTimeout(ok, 350));
+        continue;
+      }
+    }
     if (r && r.y >= 0 && r.y + r.height <= screenH) return r;
     await new Promise((ok) => setTimeout(ok, 250));
   }

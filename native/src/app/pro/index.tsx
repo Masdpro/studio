@@ -11,6 +11,7 @@ import { useGet } from '@/lib/query';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/side';
 import { naira } from '@/lib/theme';
+import { TourTarget } from '@/components/Spotlight';
 
 type Summary = { provider: { businessName: string; slug: string }; services: number; servicesWithoutPhotos: number; requests: number; upcoming: { id: string; serviceName: string; startsAt: number; status: string }[]; completedThisMonth: number; earnedThisMonth: number };
 
@@ -27,19 +28,21 @@ export default function ProHome() {
   return (
     <Screen side="book" edges={[]} refreshing={q.isRefetching} onRefresh={q.refetch}>
       <Stack.Screen options={{ title: s?.provider.businessName ?? 'My business', headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerRight: () => <TourButton kind="provider" /> }} />
-      <QuickTour kind="provider" visible={tour.open} onClose={tour.close} />
+      <QuickTour kind="provider" visible={tour.open && !!s} onClose={tour.close} />
       {q.isLoading ? <Loading side="book" /> : null}
       <ErrorNote error={q.error} onRetry={q.refetch} />
       <ApprovalBanner side="book" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
       <BusinessSetupCard kind="provider" style={{ marginTop: 12 }} />
       {s ? (
         <>
+          <TourTarget id="pro-stats">
           <Row style={{ flexWrap: 'wrap', marginTop: 12 }} gap={10}>
             <Stat side="book" label="To answer" value={s.requests} tone={s.requests ? 'warn' : undefined} />
             <Stat side="book" label="Earned this month" value={naira(s.earnedThisMonth)} />
             <Stat side="book" label="Jobs done this month" value={s.completedThisMonth} />
             <Stat side="book" label="Services live" value={s.services} />
           </Row>
+          </TourTarget>
           {s.upcoming.length ? (
             <Card side="book" style={{ marginTop: 16 }}>
               <Txt side="book" weight="700" muted size={12} style={{ marginBottom: 6 }}>COMING UP</Txt>
@@ -57,11 +60,11 @@ export default function ProHome() {
             <ReviewList side="book" reviews={reviews.data?.reviews ?? []} empty={reviews.data?.summary.total ? 'No comments yet.' : 'No reviews yet. Customers can review you once you’ve entered their code at the end of a job.'} />
           </Card>
           <Card side="book" style={{ marginTop: 16 }}>
-            <ListItem icon={icon(CalendarCheck)} title="Bookings" detail={s.requests ? `${s.requests} waiting for you` : 'Accept, finish and manage'} onPress={() => router.push('/pro/bookings')} right={chev} />
-            <ListItem icon={icon(Scissors)} title="Services and photos" onPress={() => router.push('/pro/services')} right={chev} />
-            <ListItem icon={icon(Clock)} title="Opening hours and days off" onPress={() => router.push('/pro/hours')} right={chev} />
+            <TourTarget id="pro-bookings"><ListItem icon={icon(CalendarCheck)} title="Bookings" detail={s.requests ? `${s.requests} waiting for you` : 'Accept, finish and manage'} onPress={() => router.push('/pro/bookings')} right={chev} /></TourTarget>
+            <TourTarget id="pro-services"><ListItem icon={icon(Scissors)} title="Services and photos" onPress={() => router.push('/pro/services')} right={chev} /></TourTarget>
+            <TourTarget id="pro-hours"><ListItem icon={icon(Clock)} title="Opening hours and days off" onPress={() => router.push('/pro/hours')} right={chev} /></TourTarget>
             <ListItem icon={icon(Store)} title="Business details" onPress={() => router.push('/pro/profile')} right={chev} />
-            <ListItem icon={icon(BarChart3)} title="Earnings" detail="Per day and per service" onPress={() => router.push('/pro/earnings')} right={chev} />
+            <TourTarget id="pro-earnings"><ListItem icon={icon(BarChart3)} title="Earnings" detail="Per day and per service" onPress={() => router.push('/pro/earnings')} right={chev} /></TourTarget>
             <ListItem icon={icon(Wallet)} title="Withdrawals" onPress={() => router.push('/withdraw')} right={chev} />
           </Card>
         </>

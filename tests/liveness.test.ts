@@ -245,4 +245,27 @@ describe('live check routes', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/live selfie/);
   });
+
+  it('approved documents and selfies are locked; pending ones can still be replaced', async () => {
+    const a = makeAgent('pending');
+    signInAs(a);
+    for (const kind of ['government_id', 'selfie'] as const) {
+      db.insert(verificationDocuments).values({ id: `${kind}-${a}`, userId: a, kind, fileName: `${kind}.jpg`, contentType: 'image/jpeg', createdAt: new Date() } as any).run();
+    }
+    const upload = () => {
+      const f = new FormData();
+      f.append('kind', 'government_id');
+      f.append('file', new Blob([new Uint8Array(jpg())], { type: 'image/jpeg' }), 'id.jpg');
+      return uploadDocument(new Request('http://test/api', { method: 'POST', body: f }));
+    };
+    expect((await upload()).status).toBe(201);
+    const { setRoleApproval, getVerificationState } = await import('@/lib/verification');
+    setRoleApproval(a, 'delivery_agent', 'approved', null);
+    const locked = await upload();
+    expect(locked.status).toBe(403);
+    expect((await locked.json()).code).toBe('locked');
+    expect((await startRoute()).status).toBe(403);
+    const docs = getVerificationState(a)!.tradingRoles[0].requiredDocuments;
+    expect(docs.every((d) => d.locked)).toBe(true);
+  });
 });

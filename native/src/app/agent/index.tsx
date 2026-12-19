@@ -20,6 +20,7 @@ import { useShareLocation } from '@/lib/tracking';
 import type { Order } from '@/lib/types';
 import { rules } from '@/lib/field-rules';
 import { useFieldChecks } from '@/lib/use-field-checks';
+import { TourTarget } from '@/components/Spotlight';
 
 const CODE_RULES = { code: rules.digits(4, 'the delivery code') };
 
@@ -63,7 +64,7 @@ export default function AgentHome() {
   return (
     <Screen side="shop" edges={[]} refreshing={q.isRefetching} onRefresh={q.refetch}>
       <Stack.Screen options={{ title: 'Deliveries', headerRight: () => <TourButton kind="agent" /> }} />
-      <QuickTour kind="agent" visible={tour.open} onClose={tour.close} />
+      <QuickTour kind="agent" visible={tour.open && !!q.data} onClose={tour.close} />
       <ApprovalBanner side="shop" status={approval?.approvalStatus} note={approval?.approvalNote} onPress={() => router.push('/verification')} />
       <BusinessSetupCard kind="delivery_agent" style={{ marginTop: 12 }} onStep={{ first_delivery: () => setTab('open') }} />
       {reviews.data?.summary.total ? (
@@ -75,6 +76,7 @@ export default function AgentHome() {
           {reviews.data.reviews.some((r) => r.comment) ? <View style={{ marginTop: 6 }}><ReviewList reviews={reviews.data.reviews.slice(0, 3)} /></View> : null}
         </Card>
       ) : null}
+      <TourTarget id="agent-tabs">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12 }}>
         <Chip side="shop" label={`My jobs${mine.length ? ` (${mine.length})` : ''}`} active={tab === 'mine'} onPress={() => setTab('mine')} />
         <Chip side="shop" label={`Available${open.length ? ` (${open.length})` : ''}`} active={tab === 'open'} onPress={() => setTab('open')} />
@@ -83,6 +85,7 @@ export default function AgentHome() {
         <Chip side="shop" label="Profile" onPress={() => router.push('/agent/profile')} />
         <Chip side="shop" label="Earnings" onPress={() => router.push('/withdraw')} />
       </ScrollView>
+      </TourTarget>
       <ErrorNote error={err ? new Error(err) : q.error} />
       {q.isLoading ? <Loading /> : null}
       {q.data && !list.length ? <Empty title={tab === 'open' ? 'No deliveries waiting' : tab === 'mine' ? 'No jobs right now' : 'No deliveries yet'} body={tab === 'mine' ? 'Pick one from Available.' : undefined} /> : null}

@@ -25,7 +25,7 @@ const AFTER_VERIFY: Partial<Record<string, string>> = {
 
 const PHONE_RULES = { phone: rules.phone, code: rules.digits(6, 'the code from the text') };
 
-type Doc = { kind: string; label: string; uploaded: boolean; id: string | null; live?: boolean };
+type Doc = { kind: string; label: string; uploaded: boolean; id: string | null; live?: boolean; locked?: boolean };
 export type RoleVerification = {
   role: 'vendor' | 'delivery_agent' | 'provider';
   label: string;
@@ -276,7 +276,9 @@ export function AccountVerification({ focus }: { focus?: 'vendor' | 'delivery_ag
                             View
                           </a>
                         )}
-                        {d.live ? (
+                        {d.locked ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Verified</span>
+                        ) : d.live ? (
                           // Selfies come only from the live camera check, never from a saved photo.
                           <Button type="button" variant={d.uploaded ? 'outline' : 'default'} size="sm" onClick={() => setLiveOpen(true)}>
                             <ScanFace className="mr-1.5 h-4 w-4" />

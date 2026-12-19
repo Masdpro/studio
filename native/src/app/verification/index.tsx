@@ -13,7 +13,7 @@ import { useFieldChecks } from '@/lib/use-field-checks';
 
 const PHONE_RULES = { phone: rules.phone, code: rules.digits(6, 'the code from the text') };
 
-type Doc = { kind: string; label: string; uploaded: boolean; live: boolean };
+type Doc = { kind: string; label: string; uploaded: boolean; live: boolean; locked?: boolean };
 /** One way to get verified (shops: with or without CAC). */
 type Route = { id: string; label: string; hint: string; documents: Doc[]; complete: boolean };
 type State = {
@@ -160,7 +160,9 @@ export default function Verification() {
                 <Row gap={10}>
                   {d.uploaded ? <CheckCircle2 color={c.success} size={20} /> : <Circle color={c.muted} size={20} />}
                   <Txt side="shop" style={{ flex: 1 }}>{d.label}</Txt>
-                  {d.live ? (
+                  {d.locked ? (
+                    <Pill label="Verified" tone="good" />
+                  ) : d.live ? (
                     <Button side="shop" small kind={d.uploaded ? 'ghost' : 'primary'} title={d.uploaded ? 'Retake' : 'Start'} icon={<Camera size={14} color={d.uploaded ? c.text : c.onPrimary} />} onPress={() => router.push('/verification/selfie')} />
                   ) : (
                     <Button side="shop" small kind={d.uploaded ? 'ghost' : 'primary'} title={d.uploaded ? 'Replace' : 'Upload'} loading={busy === d.kind} onPress={() => upload(d.kind)} />
@@ -168,7 +170,7 @@ export default function Verification() {
                 </Row>
                 </View>
               ))}
-              {r.mayTrade ? <Txt side="shop" size={13} color={c.success} style={{ marginTop: 6 }}>You can trade as {r.label.toLowerCase()}.</Txt> : r.readyForReview ? <Txt side="shop" size={13} muted style={{ marginTop: 6 }}>Everything’s in. We’ll let you know once it’s reviewed.</Txt> : null}
+              {r.mayTrade ? <Txt side="shop" size={13} color={c.success} style={{ marginTop: 6 }}>You can trade as {r.label.toLowerCase()}. If your details change, contact support from the chat button.</Txt> : r.readyForReview ? <Txt side="shop" size={13} muted style={{ marginTop: 6 }}>Everything’s in. We’ll let you know once it’s reviewed.</Txt> : null}
             </Card>
           ))}
           <ErrorNote error={err ? new Error(err) : null} />
